@@ -1,0 +1,67 @@
+name: AURA Android test APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/aura-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up pinned Flutter
+        shell: bash
+        run: |
+          VERSION=$(python3 -c 'import json; print(json.load(open(".fvmrc"))["flutter"])')
+          git clone --depth 1 --branch "$VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Android SDK and Rust
+        shell: bash
+        run: |
+          sdkmanager "platforms;android-37" < <(yes)
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          flutter --version
+          flutter precache --android
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Create temporary test signing key
+        shell: bash
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/aura-test.jks" -storepass testonly123 -keypass testonly123 -alias aura-test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=AURA Test" -storetype JKS
+          printf 'storeFile=%s\nstorePassword=testonly123\nkeyPassword=testonly123\nkeyAlias=aura-test\n' "$RUNNER_TEMP/aura-test.jks" > android/key.properties
+
+      - name: Build ARM64 APK
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Prepare artifact
+        run: |
+          mkdir -p output
+          cp build/app/outputs/flutter-apk/app-release.apk output/AURA.apk
+          sha256sum output/AURA.apk
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AURA-Android
+          path: output/AURA.apk
+          if-no-files-found: error
+          retention-days: 14
