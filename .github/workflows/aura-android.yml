@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -30,10 +30,13 @@ jobs:
           git clone --depth 1 --branch "$VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
+      - name: Install Android command-line tools
+        uses: android-actions/setup-android@v3
+
       - name: Set up Android SDK and Rust
         shell: bash
         run: |
-          sdkmanager "platforms;android-37" < <(yes)
+          sdkmanager "platforms;android-37"
           rustup toolchain install stable --profile minimal
           rustup default stable
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
