@@ -38,7 +38,12 @@ jobs:
       - name: Set up Android SDK and Rust
         shell: bash
         run: |
-          sdkmanager "platforms;android-37"
+          sdkmanager "platforms;android-37.0"
+          # API 37 is distributed with a minor version; support older Gradle lookups.
+          if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
           rustup toolchain install stable --profile minimal
           rustup default stable
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
