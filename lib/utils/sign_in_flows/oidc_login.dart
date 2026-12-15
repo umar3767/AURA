@@ -43,6 +43,9 @@ Future<void> oidcLoginFlow(
     clientInformation: OidcClientInformation(
       clientName: AppSettings.applicationName.value,
       clientUri: clientUri,
+      logoUri: Uri.parse(AppSettings.logoUrl.value),
+      tosUri: Uri.parse(AppSettings.tos.value),
+      policyUri: Uri.parse(AppSettings.privacyPolicy.value),
     ),
   );
 
