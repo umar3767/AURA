@@ -31,7 +31,7 @@ abstract class AppConfig {
       'https://ko-fi.com/post/How-to-add-a-sticker-pack-to-FluffyChat-N4N01OXATI';
   static const String appId = 'im.aura.messenger.app';
   static const String appOpenUrlScheme = 'im.aura.messenger';
-  static const String appSsoUrlScheme = 'im.aura.messenger.auth';
+  static const String appSsoUrlScheme = 'com.github.umar3767.aura.auth';
   // Identifies the notification activation callback on Windows. Never change!
   static const String windowsNotificationGuid =
       '4894dfda-c70a-4ebc-b139-acae55f3988d';
