@@ -7,7 +7,6 @@ import 'dart:convert';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/oidc_session_json_extension.dart';
-import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/sign_in_flows/calc_redirect_url.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
@@ -44,9 +43,6 @@ Future<void> oidcLoginFlow(
     clientInformation: OidcClientInformation(
       clientName: AppSettings.applicationName.value,
       clientUri: clientUri,
-      logoUri: Uri.parse(AppSettings.logoUrl.value),
-      tosUri: Uri.parse(AppSettings.tos.value),
-      policyUri: Uri.parse(AppSettings.privacyPolicy.value),
     ),
   );
 
@@ -74,7 +70,7 @@ Future<void> oidcLoginFlow(
     url: session.authenticationUri.toString(),
     callbackUrlScheme: urlScheme,
     options: FlutterWebAuth2Options(
-      useWebview: PlatformInfos.isMobile,
+      useWebview: false,
       windowName: '_self',
     ),
   );
