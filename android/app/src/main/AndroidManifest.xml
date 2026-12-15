@@ -109,7 +109,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="im.aura.messenger.auth" android:path="/login"/>
+                <data android:scheme="com.github.umar3767.aura.auth" android:path="/login"/>
             </intent-filter>
         </activity>
 
