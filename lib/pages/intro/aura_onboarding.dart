@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/pages/intro/aura_registration.dart';
 import 'package:fluffychat/widgets/layouts/login_scaffold.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
@@ -59,56 +60,13 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
       await client.checkHomeserver(Uri.https(auraHomeserver, '')).timeout(const Duration(seconds: 90));
       if (!mounted) return;
       if (_register) {
-        final uri = Uri.https(auraHomeserver, '/_matrix/client/v3/register');
-        final payload = <String, dynamic>{
-          'username': name,
-          'password': password,
-          'inhibit_login': true,
-        };
-        Future<http.Response> post(Map<String, dynamic> body) =>
-            transport.post(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode(body))
-              .timeout(const Duration(seconds: 90));
-        var response = await post(payload);
-        for (var step = 0; step < 3 && response.statusCode == 401; step++) {
-          final data = jsonDecode(response.body) as Map<String, dynamic>;
-          final session = data['session'];
-          if (session is! String || data['errcode'] != null) {
-            throw StateError('registration rejected');
-          }
-          final completed = (data['completed'] as List?) ?? [];
-          final flows = (data['flows'] as List?) ?? [];
-          List? stages;
-          for (final flow in flows) {
-            final candidate = (flow as Map)['stages'] as List;
-            if (candidate.contains('m.login.registration_token') &&
-                candidate.every((s) => s == 'm.login.registration_token' || s == 'm.login.dummy')) {
-              stages = candidate;
-              break;
-            }
-          }
-          if (stages == null) throw StateError('unsupported registration flow');
-          final next = stages.firstWhere((s) => !completed.contains(s), orElse: () => null);
-          if (next == null) throw StateError('registration incomplete');
-          response = await post({
-            ...payload,
-            'auth': {
-              'type': next,
-              'session': session,
-              if (next == 'm.login.registration_token') 'token': invite,
-            },
-          });
-        }
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          final data = jsonDecode(response.body) as Map<String, dynamic>;
-          if (mounted) {
-            setState(() => _error = switch (data['errcode']) {
-              'M_USER_IN_USE' => tr('Имя уже занято. Попробуйте войти или выберите другое.', 'Username already taken. Sign in or choose another.'),
-              'M_LIMIT_EXCEEDED' => tr('Слишком много попыток. Повторите позже.', 'Too many attempts. Try again later.'),
-              _ => tr('Регистрация не выполнена. Проверьте приглашение и повторите попытку.', 'Registration failed. Check your invitation and try again.'),
-            });
-          }
-          return;
-        }
+        await registerAuraAccount(
+          transport: transport,
+          homeserver: Uri.https(auraHomeserver, ''),
+          username: name,
+          password: password,
+          invitation: invite,
+        );
         if (!mounted) return;
         // Account exists even if the following sign-in encounters a network error.
         setState(() => _register = false);
@@ -118,9 +76,19 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
         identifier: AuthenticationUserIdentifier(user: name),
         password: password,
         initialDeviceDisplayName: 'AURA',
-      ).timeout(const Duration(seconds: 90));
+      );
       await AppSettings.defaultHomeserver.setItem(auraHomeserver);
       if (mounted) context.go('/backup');
+    } on AuraRegistrationException catch (e) {
+      if (mounted) {
+        setState(() => _error = switch (e.code) {
+          'M_USER_IN_USE' => tr('Имя занято. Если регистрация уже прошла, нажмите «Войти».', 'Username taken. If registration already succeeded, sign in.'),
+          'M_LIMIT_EXCEEDED' => tr('Слишком много попыток. Повторите позже.', 'Too many attempts. Try again later.'),
+          'M_FORBIDDEN' || 'M_UNAUTHORIZED' => tr('Код приглашения недействителен или истёк.', 'Invitation code is invalid or expired.'),
+          'SERVER_UNAVAILABLE' => tr('Сервер запускается или временно недоступен. Повторите позже.', 'Server is starting or temporarily unavailable. Try again later.'),
+          _ => tr('Регистрация не выполнена. Проверьте приглашение и попробуйте снова.', 'Registration failed. Check your invitation and try again.'),
+        });
+      }
     } on TimeoutException {
       if (mounted) setState(() => _error = tr('Сервер долго отвечает. Попробуйте ещё раз.', 'Server is taking too long. Try again.'));
     } catch (_) {
@@ -143,7 +111,9 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
 
   @override
   Widget build(BuildContext context) {
-    return LoginScaffold(
+    return PopScope(
+      canPop: !_busy,
+      child: LoginScaffold(
       appBar: AppBar(title: const Text('AURA'), centerTitle: true),
       body: AutofillGroup(
         child: ListView(
@@ -183,10 +153,11 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
             TextButton(onPressed: _busy ? null : () => setState(() {
               _register = !_register; _error = null;
             }), child: Text(_register ? tr('Уже есть аккаунт? Войти', 'Already have an account? Sign in') : tr('Создать аккаунт', 'Create account'))),
-            TextButton(onPressed: _busy ? null : () => context.go('${GoRouterState.of(context).uri.path}/sign_in'),
+            TextButton(onPressed: _busy ? null : () => context.push('${GoRouterState.of(context).uri.path}/sign_in'),
               child: Text(tr('Войти с другого сервера', 'Sign in to another server'))),
           ],
         ),
+      ),
       ),
     );
   }
