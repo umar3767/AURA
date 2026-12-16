@@ -1,9 +1,7 @@
 name: Main Deploy Workflow
 
 on:
-  push:
-    branches:
-      - main
+  # Upstream FluffyChat release jobs are not part of AURA Android CI.
   workflow_dispatch:
 
 concurrency:
@@ -12,6 +10,7 @@ concurrency:
 
 jobs:
   deploy_web:
+    if: ${{ vars.AURA_ENABLE_UPSTREAM_DEPLOY == 'true' }}
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -46,6 +45,7 @@ jobs:
           keep_files: true
 
   deploy_playstore_internal:
+    if: ${{ vars.AURA_ENABLE_UPSTREAM_DEPLOY == 'true' }}
     runs-on: ubuntu-26.04
     concurrency:
       group: deploy_playstore
