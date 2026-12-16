@@ -21,6 +21,7 @@ import '../../config/themes.dart';
 import '../../widgets/adaptive_dialogs/user_dialog.dart';
 import '../../widgets/matrix.dart';
 import 'chat_list_header.dart';
+import '../../widgets/spatial/spatial_surface.dart';
 
 class ChatListViewBody extends StatelessWidget {
   final ChatListController controller;
@@ -143,6 +144,11 @@ class ChatListViewBody extends StatelessWidget {
                                 ),
                                 child: Center(
                                   child: FilterChip(
+                                    backgroundColor: SpatialTokens.panel,
+                                    selectedColor: SpatialTokens.incoming,
+                                    labelStyle: const TextStyle(color: SpatialTokens.ink),
+                                    side: BorderSide.none,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                                     selected: filter == controller.activeFilter,
                                     onSelected: (_) => controller
                                         .setActiveFilter(filter, null),
