@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'dart:async';
 import 'dart:convert';
+import '../../widgets/spatial/spatial_surface.dart';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/pages/intro/aura_registration.dart';
@@ -115,7 +116,7 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
       canPop: !_busy,
       child: LoginScaffold(
       appBar: AppBar(title: const Text('AURA'), centerTitle: true),
-      body: AutofillGroup(
+      body: SpatialBackground(child: AutofillGroup(
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
@@ -157,7 +158,7 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
               child: Text(tr('Войти с другого сервера', 'Sign in to another server'))),
           ],
         ),
-      ),
+      )),
       ),
     );
   }
