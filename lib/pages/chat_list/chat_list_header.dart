@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../widgets/matrix.dart';
+import '../../widgets/spatial/spatial_surface.dart';
 
 class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
   final ChatListController controller;
@@ -32,7 +33,7 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
 
     return SliverAppBar(
       floating: true,
-      toolbarHeight: 72,
+      toolbarHeight: isColumnMode ? 72 : 116,
       pinned: isColumnMode,
       scrolledUnderElevation: 0,
       shape: isColumnMode
@@ -42,7 +43,20 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
           ? theme.colorScheme.surface.withAlpha(240)
           : Colors.transparent,
       automaticallyImplyLeading: false,
-      title: StreamBuilder(
+      title: SpatialSurface(
+        radius: 26,
+        tint: SpatialTokens.header,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!isColumnMode && !controller.isSearchMode)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(L10n.of(context).chats, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: SpatialTokens.ink)),
+              ),
+            StreamBuilder(
         stream: client.onSyncStatus.stream,
         builder: (context, snapshot) {
           final status =
@@ -54,22 +68,24 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
               client.prevBatch != null;
           return TextField(
             controller: controller.searchController,
+            style: const TextStyle(color: SpatialTokens.ink),
             focusNode: controller.searchFocusNode,
             textInputAction: TextInputAction.search,
             onChanged: (text) =>
                 controller.onSearchEnter(text, globalSearch: globalSearch),
             decoration: InputDecoration(
               filled: true,
-              fillColor: theme.colorScheme.secondaryContainer,
+              fillColor: SpatialTokens.incoming,
+              isDense: true,
               border: OutlineInputBorder(
                 borderSide: BorderSide.none,
-                borderRadius: BorderRadius.circular(99),
+                borderRadius: BorderRadius.circular(18),
               ),
               hintText: hide
                   ? L10n.of(context).searchChatsRooms
                   : status.calcLocalizedString(context),
               hintStyle: TextStyle(
-                color: theme.colorScheme.onPrimaryContainer,
+                color: SpatialTokens.muted,
                 fontWeight: FontWeight.normal,
               ),
 
@@ -143,6 +159,9 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
             ),
           );
         },
+            ),
+          ],
+        ),
       ),
     );
   }
