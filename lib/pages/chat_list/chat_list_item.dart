@@ -20,6 +20,7 @@ import 'package:matrix/matrix.dart';
 import '../../config/themes.dart';
 import '../../utils/date_time_extension.dart';
 import '../../widgets/avatar.dart';
+import '../../widgets/spatial/spatial_surface.dart';
 
 class ChatListItem extends StatelessWidget {
   final Room room;
@@ -54,8 +55,8 @@ class ChatListItem extends StatelessWidget {
     final isDirectChat = directChatMatrixId != null;
     final hasNotifications = room.notificationCount > 0;
     final backgroundColor = activeChat
-        ? theme.colorScheme.secondaryContainer
-        : null;
+        ? SpatialTokens.incoming
+        : Colors.transparent;
     final displayname = room.getLocalizedDisplayname(
       MatrixLocals(L10n.of(context)),
     );
@@ -71,9 +72,9 @@ class ChatListItem extends StatelessWidget {
     final onLongPress = this.onLongPress;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Material(
-        borderRadius: BorderRadius.circular(AppConfig.borderRadius),
+        borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.hardEdge,
         color: backgroundColor,
         child: FutureBuilder(
@@ -92,11 +93,14 @@ class ChatListItem extends StatelessWidget {
                   : (details) =>
                         onLongPress.call(context, details.globalPosition),
               child: ListTile(
-                minVerticalPadding: 16,
+                minVerticalPadding: 12,
+                minTileHeight: SpatialTokens.rowHeight,
+                titleTextStyle: const TextStyle(color: SpatialTokens.ink, fontSize: 16, fontWeight: FontWeight.w600),
+                subtitleTextStyle: const TextStyle(color: SpatialTokens.muted, fontSize: 14),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                 leading: SizedBox(
-                  width: Avatar.defaultSize,
-                  height: Avatar.defaultSize,
+                  width: SpatialTokens.avatar,
+                  height: SpatialTokens.avatar,
                   child: Stack(
                     children: [
                       if (space != null)
@@ -120,7 +124,7 @@ class ChatListItem extends StatelessWidget {
                                 AppConfig.spaceBorderRadius * 0.75,
                               ),
                               mxContent: space.avatar,
-                              size: Avatar.defaultSize * 0.75,
+                              size: SpatialTokens.avatar * 0.75,
                               name: space.getLocalizedDisplayname(),
                             ),
                           ),
@@ -149,7 +153,7 @@ class ChatListItem extends StatelessWidget {
                                         theme.colorScheme.surface,
                                   ),
                                   borderRadius: BorderRadius.circular(
-                                    Avatar.defaultSize,
+                                    SpatialTokens.avatar,
                                   ),
                                 ),
                           borderRadius: room.isSpace
@@ -159,8 +163,8 @@ class ChatListItem extends StatelessWidget {
                               : null,
                           mxContent: room.avatar,
                           size: space != null
-                              ? Avatar.defaultSize * 0.75
-                              : Avatar.defaultSize,
+                              ? SpatialTokens.avatar * 0.75
+                              : SpatialTokens.avatar,
                           name: displayname,
                           presenceUserId: directChatMatrixId,
                           presenceBackgroundColor: backgroundColor,
