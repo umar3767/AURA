@@ -28,11 +28,15 @@ Future<void> registerAuraAccount({
     'password': password,
     'inhibit_login': true,
   };
-  Future<http.Response> post(Map<String, dynamic> body) =>
-      transport.post(uri,
-        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: jsonEncode(body),
-      ).timeout(const Duration(seconds: 90));
+  Future<http.Response> post(Map<String, dynamic> body) async {
+    final request = http.Request('POST', uri)
+      ..followRedirects = false
+      ..headers.addAll({'Content-Type': 'application/json', 'Accept': 'application/json'})
+      ..body = jsonEncode(body);
+    return transport.send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 90));
+  }
 
   Map<String, dynamic> parse(http.Response response) {
     try {
