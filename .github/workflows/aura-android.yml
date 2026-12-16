@@ -18,9 +18,9 @@ permissions:
   contents: read
 
 jobs:
-  android:
+  validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -67,6 +67,49 @@ jobs:
           dart analyze lib/pages/intro/aura_onboarding.dart
           flutter test --no-pub test/aura_registration_test.dart
 
+  android:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up pinned Flutter
+        shell: bash
+        run: |
+          VERSION=$(python3 -c 'import json; print(json.load(open(".fvmrc"))["flutter"])')
+          git clone --depth 1 --branch "$VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Install Android command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: Set up Android SDK and Rust
+        shell: bash
+        run: |
+          sdkmanager "platforms;android-37.0"
+          # API 37 is distributed with a minor version; support older Gradle lookups.
+          if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          flutter --version
+          flutter precache --android
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
       - name: Configure APK signing
         shell: bash
         env:
@@ -90,7 +133,7 @@ jobs:
           printf 'storeFile=%s\nstorePassword=testonly123\nkeyPassword=testonly123\nkeyAlias=aura-test\n' "$RUNNER_TEMP/aura-test.jks" > android/key.properties
 
       - name: Build ARM64 APK
-        run: flutter build apk --release --no-pub --target-platform android-arm64
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Prepare artifact
         run: |
