@@ -82,6 +82,29 @@ void main() {
         server: Uri.parse('http://example.org')), throwsA(isA<AuraRegistrationException>()));
   });
 
+  test('does not follow redirects or resubmit secrets', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      expect(request.followRedirects, false);
+      return http.Response('', 307, headers: {'location': 'https://other.example/register'});
+    });
+    await expectLater(register(client), throwsA(isA<AuraRegistrationException>()));
+    expect(calls, 1);
+  });
+
+  test('accepts a token-only flow without requiring dummy', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      if (calls == 1) return jsonResponse(401,
+        {'session': 'abc', 'flows': [{'stages': ['m.login.registration_token']}]});
+      return jsonResponse(200, {'user_id': '@alice:example.org'});
+    });
+    await register(client);
+    expect(calls, 2);
+  });
+
   test('rejects unsupported auth flow and invalid success response', () async {
     await expectLater(register(MockClient((_) async => jsonResponse(401,
       {'session': 'abc', 'flows': [{'stages': ['m.login.dummy']}]}))), throwsA(isA<AuraRegistrationException>()));
