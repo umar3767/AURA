@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/widgets/layouts/login_scaffold.dart';
+import 'package:fluffychat/widgets/matrix.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+const auraHomeserver = 'aura-matrix-production.up.railway.app';
+
+class AuraOnboarding extends StatefulWidget {
+  const AuraOnboarding({super.key});
+
+  @override
+  State<AuraOnboarding> createState() => _AuraOnboardingState();
+}
+
+class _AuraOnboardingState extends State<AuraOnboarding> {
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  final _invite = TextEditingController();
+  bool _register = true;
+  bool _busy = false;
+  bool _visible = false;
+  String? _error;
+
+  String tr(String ru, String en) =>
+      Localizations.localeOf(context).languageCode == 'ru' ? ru : en;
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    final name = _username.text.trim().toLowerCase();
+    final password = _password.text;
+    final invite = _invite.text.trim();
+    if (!RegExp(r'^[a-z0-9._=-]{1,64}$').hasMatch(name)) {
+      setState(() => _error = tr('Введите имя: латиница, цифры, точка или подчёркивание.', 'Enter a valid username using Latin letters, digits, dots or underscores.'));
+      return;
+    }
+    if (password.isEmpty || (_register && (password.length < 12 || utf8.encode(password).length > 72))) {
+      setState(() => _error = tr('Для регистрации нужен пароль от 12 символов (до 72 байт).', 'Use a password of at least 12 characters and at most 72 bytes.'));
+      return;
+    }
+    if (_register && invite.isEmpty) {
+      setState(() => _error = tr('Введите код приглашения.', 'Enter your invitation code.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final transport = http.Client();
+    try {
+      final matrix = Matrix.of(context);
+      final client = await matrix.getLoginClient();
+      await client.checkHomeserver(Uri.https(auraHomeserver, '')).timeout(const Duration(seconds: 90));
+      if (!mounted) return;
+      if (_register) {
+        final uri = Uri.https(auraHomeserver, '/_matrix/client/v3/register');
+        final payload = <String, dynamic>{
+          'username': name,
+          'password': password,
+          'inhibit_login': true,
+        };
+        Future<http.Response> post(Map<String, dynamic> body) =>
+            transport.post(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode(body))
+              .timeout(const Duration(seconds: 90));
+        var response = await post(payload);
+        for (var step = 0; step < 3 && response.statusCode == 401; step++) {
+          final data = jsonDecode(response.body) as Map<String, dynamic>;
+          final session = data['session'];
+          if (session is! String || data['errcode'] != null) {
+            throw StateError('registration rejected');
+          }
+          final completed = (data['completed'] as List?) ?? [];
+          final flows = (data['flows'] as List?) ?? [];
+          List? stages;
+          for (final flow in flows) {
+            final candidate = (flow as Map)['stages'] as List;
+            if (candidate.contains('m.login.registration_token') &&
+                candidate.every((s) => s == 'm.login.registration_token' || s == 'm.login.dummy')) {
+              stages = candidate;
+              break;
+            }
+          }
+          if (stages == null) throw StateError('unsupported registration flow');
+          final next = stages.firstWhere((s) => !completed.contains(s), orElse: () => null);
+          if (next == null) throw StateError('registration incomplete');
+          response = await post({
+            ...payload,
+            'auth': {
+              'type': next,
+              'session': session,
+              if (next == 'm.login.registration_token') 'token': invite,
+            },
+          });
+        }
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          final data = jsonDecode(response.body) as Map<String, dynamic>;
+          if (mounted) {
+            setState(() => _error = switch (data['errcode']) {
+              'M_USER_IN_USE' => tr('Имя уже занято. Попробуйте войти или выберите другое.', 'Username already taken. Sign in or choose another.'),
+              'M_LIMIT_EXCEEDED' => tr('Слишком много попыток. Повторите позже.', 'Too many attempts. Try again later.'),
+              _ => tr('Регистрация не выполнена. Проверьте приглашение и повторите попытку.', 'Registration failed. Check your invitation and try again.'),
+            });
+          }
+          return;
+        }
+        if (!mounted) return;
+        // Account exists even if the following sign-in encounters a network error.
+        setState(() => _register = false);
+      }
+      await client.login(
+        LoginType.mLoginPassword,
+        identifier: AuthenticationUserIdentifier(user: name),
+        password: password,
+        initialDeviceDisplayName: 'AURA',
+      ).timeout(const Duration(seconds: 90));
+      await AppSettings.defaultHomeserver.setItem(auraHomeserver);
+      if (mounted) context.go('/backup');
+    } on TimeoutException {
+      if (mounted) setState(() => _error = tr('Сервер долго отвечает. Попробуйте ещё раз.', 'Server is taking too long. Try again.'));
+    } catch (_) {
+      if (mounted) setState(() => _error = _register
+          ? tr('Не удалось зарегистрироваться. Проверьте код и соединение.', 'Could not register. Check your invitation and connection.')
+          : tr('Не удалось войти. Проверьте имя, пароль и соединение.', 'Could not sign in. Check username, password and connection.'));
+    } finally {
+      transport.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _username.dispose();
+    _password.dispose();
+    _invite.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LoginScaffold(
+      appBar: AppBar(title: const Text('AURA'), centerTitle: true),
+      body: AutofillGroup(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Center(child: Image.asset('./assets/logo/mini/logo_mini.png', width: 96, height: 96)),
+            const SizedBox(height: 24),
+            Text(_register ? tr('Создать аккаунт', 'Create account') : tr('Войти в AURA', 'Sign in to AURA'),
+                style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            TextField(controller: _username, enabled: !_busy, autocorrect: false,
+              autofillHints: [AutofillHints.username], textInputAction: TextInputAction.next,
+              decoration: InputDecoration(labelText: tr('Имя пользователя', 'Username'))),
+            const SizedBox(height: 16),
+            TextField(controller: _password, enabled: !_busy, obscureText: !_visible,
+              autocorrect: false, enableSuggestions: false,
+              autofillHints: [_register ? AutofillHints.newPassword : AutofillHints.password],
+              textInputAction: _register ? TextInputAction.next : TextInputAction.done,
+              onSubmitted: (_) { if (!_register) _submit(); },
+              decoration: InputDecoration(labelText: tr('Пароль', 'Password'),
+                suffixIcon: IconButton(onPressed: () => setState(() => _visible = !_visible),
+                  icon: Icon(_visible ? Icons.visibility_off : Icons.visibility)))),
+            if (_register) ...[
+              const SizedBox(height: 16),
+              TextField(controller: _invite, enabled: !_busy, autocorrect: false,
+                enableSuggestions: false, textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(labelText: tr('Код приглашения', 'Invitation code'))),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+            const SizedBox(height: 24),
+            ElevatedButton(onPressed: _busy ? null : _submit,
+              child: _busy ? const CircularProgressIndicator.adaptive() : Text(_register ? tr('Зарегистрироваться', 'Register') : tr('Войти', 'Sign in'))),
+            TextButton(onPressed: _busy ? null : () => setState(() {
+              _register = !_register; _error = null;
+            }), child: Text(_register ? tr('Уже есть аккаунт? Войти', 'Already have an account? Sign in') : tr('Создать аккаунт', 'Create account'))),
+            TextButton(onPressed: _busy ? null : () => context.go('${GoRouterState.of(context).uri.path}/sign_in'),
+              child: Text(tr('Войти с другого сервера', 'Sign in to another server'))),
+          ],
+        ),
+      ),
+    );
+  }
+}
