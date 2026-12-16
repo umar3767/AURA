@@ -26,6 +26,7 @@ import 'package:matrix/matrix.dart';
 import '../../utils/stream_extension.dart';
 import 'chat_emoji_picker.dart';
 import 'chat_input_row.dart';
+import '../../widgets/spatial/spatial_surface.dart';
 
 enum _EventContextAction { info, report }
 
@@ -81,12 +82,16 @@ class ChatView extends StatelessWidget {
             return Scaffold(
               key: Key('chat_page'),
               extendBodyBehindAppBar: true,
+              backgroundColor: Colors.transparent,
               appBar: AppBar(
                 shape: FluffyThemes.isColumnMode(context)
                     ? Border(
                         bottom: BorderSide(color: theme.dividerColor, width: 1),
                       )
-                    : null,
+                    : const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(26))),
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                surfaceTintColor: Colors.transparent,
                 actionsIconTheme: IconThemeData(
                   color: controller.selectedEvents.isEmpty
                       ? null
@@ -95,7 +100,7 @@ class ChatView extends StatelessWidget {
                 backgroundColor: controller.selectedEvents.isEmpty
                     ? controller.activeThreadId != null
                           ? theme.colorScheme.secondaryContainer
-                          : theme.colorScheme.surface.withAlpha(240)
+                          : SpatialTokens.incoming
                     : theme.colorScheme.tertiaryContainer,
                 automaticallyImplyLeading: false,
                 leading: controller.selectMode
@@ -322,7 +327,8 @@ class ChatView extends StatelessWidget {
                       ),
                     )
                   : null,
-              body: NotificationListener<SizeChangedLayoutNotification>(
+              body: SpatialBackground(
+                child: NotificationListener<SizeChangedLayoutNotification>(
                 onNotification: (SizeChangedLayoutNotification notification) {
                   WidgetsBinding.instance.addPostFrameCallback(
                     (_) => controller.updateInputBarHeight(),
@@ -367,17 +373,7 @@ class ChatView extends StatelessWidget {
                           child: SizeChangedLayoutNotifier(
                             child: Container(
                               key: controller.inputBarKey,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    theme.colorScheme.surface.withAlpha(0),
-                                    theme.colorScheme.surface,
-                                    theme.colorScheme.surface,
-                                  ],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                ),
-                              ),
+                              color: Colors.transparent,
                               alignment: Alignment.center,
                               child: Container(
                                 margin: EdgeInsets.all(bottomSheetPadding),
@@ -396,16 +392,17 @@ class ChatView extends StatelessWidget {
                                           controller.room.membership !=
                                               Membership.invite
                                     ? const SizedBox.shrink()
-                                    : Material(
+                                    : SpatialSurface(
+                                      radius: 30,
+                                      tint: SpatialTokens.composer,
+                                      child: Material(
                                         clipBehavior: Clip.hardEdge,
                                         color:
                                             controller.selectedEvents.isNotEmpty
                                             ? theme
                                                   .colorScheme
                                                   .tertiaryContainer
-                                            : theme
-                                                  .colorScheme
-                                                  .surfaceContainer,
+                                            : Colors.transparent,
                                         borderRadius: BorderRadius.circular(32),
                                         child:
                                             controller.room.membership ==
@@ -513,6 +510,7 @@ class ChatView extends StatelessWidget {
                                                 ],
                                               ),
                                       ),
+                                    ),
                               ),
                             ),
                           ),
@@ -527,6 +525,7 @@ class ChatView extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
               ),
             );
           },
