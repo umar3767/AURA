@@ -45,11 +45,12 @@ abstract class FluffyThemes {
     Brightness brightness, [
     Color? seed,
   ]) {
-    final colorScheme = ColorScheme.fromSeed(
+    final baseScheme = ColorScheme.fromSeed(
       brightness: brightness,
       seedColor: seed ?? Color(AppSettings.colorSchemeSeedInt.value),
       dynamicSchemeVariant: DynamicSchemeVariant.rainbow,
     );
+    final colorScheme = brightness == Brightness.light ? baseScheme.copyWith(primary: const Color(0xFF245FBD), onPrimary: Colors.white, primaryContainer: const Color(0xFFDCE8F6), onPrimaryContainer: const Color(0xFF253143), surface: const Color(0xFFF0F3F7), onSurface: const Color(0xFF253143), onSurfaceVariant: const Color(0xFF526378), secondaryContainer: const Color(0xFFDCE5F0), surfaceContainer: const Color(0xFFE5ECF3)) : baseScheme;
     final isColumnMode = FluffyThemes.isColumnMode(context);
     final dividerColor = brightness == Brightness.dark
         ? colorScheme.surfaceContainerHighest
@@ -145,7 +146,7 @@ extension on Brightness {
 
 extension BubbleColorTheme on ThemeData {
   Color get bubbleColor => brightness == Brightness.light
-      ? colorScheme.primary
+      ? const Color(0xFF315F9D)
       : colorScheme.primaryContainer;
 
   Color get onBubbleColor => brightness == Brightness.light
