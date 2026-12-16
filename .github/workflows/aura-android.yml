@@ -63,8 +63,8 @@ jobs:
       - name: Validate AURA registration and server syntax
         run: |
           python3 -m py_compile server/railway/bootstrap.py
-          dart analyze --no-fatal-infos lib/pages/intro/aura_registration.dart
-          dart analyze --no-fatal-infos lib/pages/intro/aura_onboarding.dart
+          dart analyze lib/pages/intro/aura_registration.dart
+          dart analyze lib/pages/intro/aura_onboarding.dart
           flutter test --no-pub test/aura_registration_test.dart
 
       - name: Configure APK signing
