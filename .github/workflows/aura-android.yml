@@ -9,6 +9,10 @@ on:
       - 'lib/**'
       - 'android/**'
       - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.fvmrc'
+      - 'test/aura_registration_test.dart'
+      - 'server/railway/**'
 
 permissions:
   contents: read
@@ -16,7 +20,7 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
@@ -56,25 +60,55 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
-      - name: Create temporary test signing key
-        shell: bash
+      - name: Validate AURA registration and server syntax
         run: |
+          python3 -m py_compile server/railway/bootstrap.py
+          dart analyze --no-fatal-infos lib/pages/intro/aura_registration.dart
+          dart analyze --no-fatal-infos lib/pages/intro/aura_onboarding.dart
+          flutter test --no-pub test/aura_registration_test.dart
+
+      - name: Configure APK signing
+        shell: bash
+        env:
+          AURA_KEYSTORE_BASE64: ${{ secrets.AURA_KEYSTORE_BASE64 }}
+          AURA_KEYSTORE_PASSWORD: ${{ secrets.AURA_KEYSTORE_PASSWORD }}
+          AURA_KEY_ALIAS: ${{ secrets.AURA_KEY_ALIAS }}
+          AURA_KEY_PASSWORD: ${{ secrets.AURA_KEY_PASSWORD }}
+        run: |
+          if [ -n "$AURA_KEYSTORE_BASE64" ]; then
+            : "${AURA_KEYSTORE_PASSWORD:?Missing signing password}"
+            : "${AURA_KEY_ALIAS:?Missing signing alias}"
+            : "${AURA_KEY_PASSWORD:?Missing key password}"
+            printf '%s' "$AURA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aura-release.jks"
+            chmod 600 "$RUNNER_TEMP/aura-release.jks"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=%s\n' "$RUNNER_TEMP/aura-release.jks" "$AURA_KEYSTORE_PASSWORD" "$AURA_KEY_PASSWORD" "$AURA_KEY_ALIAS" > android/key.properties
+            echo "Using configured signing key."
+            exit 0
+          fi
+          echo "::warning::Temporary test certificate: cannot upgrade an APK signed by another build."
           keytool -genkeypair -keystore "$RUNNER_TEMP/aura-test.jks" -storepass testonly123 -keypass testonly123 -alias aura-test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=AURA Test" -storetype JKS
           printf 'storeFile=%s\nstorePassword=testonly123\nkeyPassword=testonly123\nkeyAlias=aura-test\n' "$RUNNER_TEMP/aura-test.jks" > android/key.properties
 
       - name: Build ARM64 APK
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --release --no-pub --target-platform android-arm64
 
       - name: Prepare artifact
         run: |
           mkdir -p output
           cp build/app/outputs/flutter-apk/app-release.apk output/AURA.apk
-          sha256sum output/AURA.apk
+          test -s output/AURA.apk
+          unzip -tq output/AURA.apk
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          test -n "$signer"
+          "$signer" verify --verbose --print-certs output/AURA.apk
+          sha256sum output/AURA.apk | tee output/AURA.apk.sha256
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
           name: AURA-Android
-          path: output/AURA.apk
+          path: |
+            output/AURA.apk
+            output/AURA.apk.sha256
           if-no-files-found: error
           retention-days: 14
