@@ -10,6 +10,7 @@ import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/chat_list/navigation_rail.dart';
 import 'package:fluffychat/pages/chat_list/start_chat_fab.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:fluffychat/widgets/spatial/spatial_surface.dart';
 
 import 'chat_list_body.dart';
 
@@ -67,10 +68,9 @@ class ChatListView extends StatelessWidget {
               onTap: FocusManager.instance.primaryFocus?.unfocus,
               excludeFromSemantics: true,
               behavior: HitTestBehavior.translucent,
-              child: Scaffold(
-                backgroundColor: oneColumnSpacesMode
-                    ? Theme.of(context).colorScheme.surfaceContainer
-                    : null,
+              child: SpatialBackground(
+                child: Scaffold(
+                backgroundColor: Colors.transparent,
                 body: SafeArea(
                   top: oneColumnSpacesMode,
                   bottom: false,
@@ -85,9 +85,7 @@ class ChatListView extends StatelessWidget {
                             topLeft: Radius.circular(AppConfig.borderRadius),
                           )
                         : null,
-                    color: oneColumnSpacesMode
-                        ? Theme.of(context).colorScheme.surface
-                        : null,
+                    color: Colors.transparent,
                     child: ChatListViewBody(controller),
                   ),
                 ),
@@ -104,6 +102,7 @@ class ChatListView extends StatelessWidget {
                         ),
                       )
                     : const SizedBox.shrink(),
+                ),
               ),
             ),
           ),
