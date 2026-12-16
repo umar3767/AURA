@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../widgets/mxc_image_viewer.dart';
 import 'settings.dart';
+import '../../widgets/spatial/spatial_surface.dart';
 
 class SettingsView extends StatelessWidget {
   final SettingsController controller;
@@ -31,14 +32,18 @@ class SettingsView extends StatelessWidget {
       context,
     ).routeInformationProvider.value.uri.path;
 
-    return Scaffold(
+    return SpatialBackground(child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(L10n.of(context).settings),
+        backgroundColor: SpatialTokens.incoming,
         leading: Center(
           child: BackButton(onPressed: () => context.go('/rooms')),
         ),
       ),
-      body: ListTileTheme(
+      body: Padding(
+        padding: const EdgeInsets.all(12),
+        child: SpatialSurface(child: ListTileTheme(
         iconColor: theme.colorScheme.onSurface,
         child: ListView(
           key: const Key('SettingsListViewContent'),
@@ -266,6 +271,8 @@ class SettingsView extends StatelessWidget {
           ],
         ),
       ),
-    );
+        ),
+      ),
+    ));
   }
 }
