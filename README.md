@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 [![Version](https://img.shields.io/badge/Version-2.12.0%20%283586%29-526378?style=flat-square)](https://github.com/umar3767/AURA/releases/latest)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-526378?style=flat-square)](LICENSE)
 
-### [Скачать AURA для Android](https://github.com/umar3767/AURA/releases/latest)
+### [Скачать AURA.apk](https://github.com/umar3767/AURA/releases/latest/download/AURA.apk)
 
 [Все сведения о сборке](docs/RELEASE.md) · [Конфиденциальность](PRIVACY.md) · [Исходный код](lib/)
 
@@ -33,10 +33,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 ### Интерфейс
 
 <p align="center">
-  <img src="docs/screenshots/activity.webp" alt="Статусы собеседника в светлой и тёмной темах" width="750">
+  <img src="test/metadata/en/images/phoneScreenshots/light_chat_list_page.png" alt="AURA — светлая тема" width="290">
+  <img src="test/metadata/en/images/phoneScreenshots/dark_chat_list_page.png" alt="AURA — тёмная тема" width="290">
 </p>
 
-<p align="center"><sub>Реальные снимки интерфейса Flutter с тестовыми данными: присутствие, последняя активность и набор текста.</sub></p>
+<p align="center"><sub>Светлая и тёмная темы · снимки Flutter с тестовыми данными.</sub></p>
+
+<p align="center"><img src="docs/screenshots/activity.webp" alt="Live Activity: присутствие и набор текста" width="720"></p>
 
 ## Возможности
 
@@ -56,7 +59,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 2. Установите APK на Android-устройство ARM64. При необходимости разрешите установку из выбранного источника.
 3. Войдите в существующий аккаунт Matrix или используйте доступную регистрацию AURA по приглашению.
 
-Последний проверенный подписанный APK также доступен в [GitHub Actions](https://github.com/umar3767/AURA/actions/runs/50071883697/artifacts/17126311803) до 31 декабря 2026 года. Если предыдущая установленная сборка имеет ту же подпись, обновляйте её поверх существующей, не удаляя данные. Перед сменой устройства сохраните ключ восстановления.
+Если предыдущая установленная сборка имеет ту же подпись, обновляйте её поверх существующей, не удаляя данные. Перед сменой устройства сохраните ключ восстановления.
 
 ## Разработка
 
