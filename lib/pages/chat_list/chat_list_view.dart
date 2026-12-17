@@ -22,7 +22,7 @@ class ChatListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tab = SpatialTab.fromUri(GoRouterState.of(context).uri);
+    final tab = controller.tab;
     final chats = tab == SpatialTab.chats;
     return PopScope(
       canPop:
@@ -54,8 +54,14 @@ class ChatListView extends StatelessWidget {
                       AppSettings.displayNavigationRail.value)
                   ? SpacesNavigationRail(
                       activeSpaceId: controller.activeSpaceId,
-                      onGoToChats: controller.clearActiveSpace,
-                      onGoToSpaceId: controller.setActiveSpace,
+                      onGoToChats: () {
+                        controller.clearActiveSpace();
+                        if (!chats) context.go('/rooms');
+                      },
+                      onGoToSpaceId: (id) {
+                        if (!chats) context.go('/rooms');
+                        controller.setActiveSpace(id);
+                      },
                     )
                   : SizedBox(
                       width: 0,
@@ -76,6 +82,12 @@ class ChatListView extends StatelessWidget {
               child: SpatialBackground(
                 child: Scaffold(
                   backgroundColor: Colors.transparent,
+                  bottomNavigationBar:
+                      chats &&
+                          (controller.isSearchMode ||
+                              controller.activeSpaceId != null)
+                      ? null
+                      : SpatialNavigation(tab),
                   body: chats
                       ? ChatListViewBody(controller)
                       : SpatialDirectory(key: ValueKey(tab), tab: tab),

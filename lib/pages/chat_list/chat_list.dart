@@ -25,6 +25,7 @@ import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/share_scaffold_dialog.dart';
+import 'package:fluffychat/widgets/spatial/spatial_frame.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
@@ -61,6 +62,7 @@ extension LocalizedActiveFilter on ActiveFilter {
 }
 
 class ChatList extends StatefulWidget {
+  final SpatialTab tab;
   final String? activeChat;
   final String? activeSpace;
   final bool displayNavigationRail;
@@ -68,6 +70,7 @@ class ChatList extends StatefulWidget {
   const ChatList({
     super.key,
     required this.activeChat,
+    required this.tab,
     this.activeSpace,
     this.displayNavigationRail = false,
   });
@@ -346,6 +349,7 @@ class ChatListController extends State<ChatList>
       Matrix.of(context).client.rooms.where((r) => r.isSpace).toList();
 
   String? get activeChat => widget.activeChat;
+  SpatialTab get tab => widget.tab;
 
   void _processIncomingSharedMedia(List<SharedMediaFile> files) {
     files.removeWhere(

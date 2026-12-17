@@ -36,6 +36,7 @@ class SettingsView extends StatelessWidget {
     return SpatialBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        bottomNavigationBar: const SpatialNavigation(SpatialTab.settings),
         body: SpatialFrame(
           tab: SpatialTab.settings,
           body: ListTileTheme(

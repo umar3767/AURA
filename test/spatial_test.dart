@@ -36,7 +36,7 @@ void main() {
       ),
     );
 
-    for (final width in [390, 320, 360, 412, 820, 390]) {
+    for (final width in [390, 320, 360, 412, 820, 1024, 390]) {
       tester.view.physicalSize = Size(width.toDouble(), 844);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));

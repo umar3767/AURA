@@ -52,15 +52,20 @@ class SpatialFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
+    bottom: searching,
     child: LayoutBuilder(
       builder: (context, bounds) {
         final width = bounds.maxWidth;
         final inset = SpatialTokens.outerInset(width);
         final gap = SpatialTokens.spacing(width);
-        final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-        final hideNav = searching || keyboard || bounds.maxHeight < 250;
+
         return Padding(
-          padding: EdgeInsets.all(inset),
+          padding: EdgeInsets.fromLTRB(
+            inset,
+            inset,
+            inset,
+            searching ? inset : gap,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: gap,
@@ -102,26 +107,50 @@ class SpatialFrame extends StatelessWidget {
                   child: body,
                 ),
               ),
-              if (!hideNav)
-                SpatialSurface(
-                  radius: 30,
-                  tint: SpatialTokens.navigation,
-                  sigma: 11,
-                  padding: const EdgeInsets.all(6),
-                  child: Row(
-                    spacing: 2,
-                    children: [
-                      for (final item in SpatialTab.values)
-                        Expanded(child: _Destination(item, tab == item)),
-                    ],
-                  ),
-                ),
             ],
           ),
         );
       },
     ),
   );
+}
+
+/// Keep floating snack bars above the tab strip, including security warnings.
+class SpatialNavigation extends StatelessWidget {
+  const SpatialNavigation(this.tab, {super.key});
+  final SpatialTab tab;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.viewInsetsOf(context).bottom > 0 ||
+        MediaQuery.sizeOf(context).height < 250) {
+      return const SizedBox.shrink();
+    }
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final inset = SpatialTokens.outerInset(bounds.maxWidth);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(inset, 0, inset, inset),
+            child: SpatialSurface(
+              radius: 30,
+              tint: SpatialTokens.navigation,
+              sigma: 11,
+              padding: const EdgeInsets.all(6),
+              child: Row(
+                spacing: 2,
+                children: [
+                  for (final item in SpatialTab.values)
+                    Expanded(child: _Destination(item, tab == item)),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _Destination extends StatelessWidget {

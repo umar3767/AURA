@@ -131,7 +131,8 @@ class SpacesNavigationRail extends StatelessWidget {
                       },
                     ),
                   ),
-                  if (FluffyThemes.isColumnMode(context))
+                  if (FluffyThemes.isColumnMode(context) &&
+                      activeSpaceId != null)
                     Padding(
                       padding: const EdgeInsets.all(12.0),
                       child: StartChatFab(),

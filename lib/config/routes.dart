@@ -39,6 +39,7 @@ import 'package:fluffychat/widgets/layouts/two_column_layout.dart';
 import 'package:fluffychat/widgets/log_view.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/share_scaffold_dialog.dart';
+import 'package:fluffychat/widgets/spatial/spatial_frame.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -127,6 +128,7 @@ abstract class AppRoutes {
                 state.fullPath?.startsWith('/rooms/settings') == false
             ? TwoColumnLayout(
                 mainView: ChatList(
+                  tab: SpatialTab.fromUri(state.uri),
                   activeChat: state.pathParameters['roomid'],
                   activeSpace: state.uri.queryParameters['spaceId'],
                   displayNavigationRail:
@@ -146,6 +148,7 @@ abstract class AppRoutes {
             FluffyThemes.isColumnMode(context)
                 ? const EmptyPage()
                 : ChatList(
+                    tab: SpatialTab.fromUri(state.uri),
                     activeChat: state.pathParameters['roomid'],
                     activeSpace: state.uri.queryParameters['spaceId'],
                   ),
