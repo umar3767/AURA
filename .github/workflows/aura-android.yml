@@ -140,14 +140,19 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           test -n "$signer"
           set -o pipefail
-          "$signer" verify --verbose --print-certs output/AURA.apk | tee "$RUNNER_TEMP/verification.txt"
-          cert=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/verification.txt")
-          test "$cert" = 6389db9c74551863b75566e1f73bc4dd488d08e7f8478a87827e2811d4676ffd
-          "$(dirname "$signer")/aapt" dump badging output/AURA.apk > "$RUNNER_TEMP/badging.txt"
-          grep -q "^package: name='im[.]aura[.]messenger' " "$RUNNER_TEMP/badging.txt"
-          code=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" "$RUNNER_TEMP/badging.txt")
-          test "$code" -ge 3583
-          grep -q "^native-code: .*'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
+          fail() { echo "::error::$1"; exit 1; }
+          apk=output/AURA.apk
+          "$signer" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/verification.txt" || fail "APK signature verification failed"
+          # apksigner labels certificates by signer number or minimum SDK.
+          cert=$(awk '/^Signer .*certificate SHA-256 digest:/ {print tolower($NF)}' "$RUNNER_TEMP/verification.txt" | sort -u)
+          test "$cert" = 6389db9c74551863b75566e1f73bc4dd488d08e7f8478a87827e2811d4676ffd || fail "Unexpected APK signer SHA-256 [$cert]"
+          package=$(apkanalyzer manifest application-id "$apk") || fail "Cannot read application ID"
+          code=$(apkanalyzer manifest version-code "$apk") || fail "Cannot read APK version"
+          test "$package" = im.aura.messenger || fail "Unexpected APK application ID [$package]"
+          test "$code" -ge 3583 || fail "Unexpected version code [$code]"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/entries.txt"
+          grep -Fxq 'lib/arm64-v8a/libapp.so' "$RUNNER_TEMP/entries.txt" || fail "Missing ARM64 Dart application"
+          grep -Fxq 'lib/arm64-v8a/libflutter.so' "$RUNNER_TEMP/entries.txt" || fail "Missing ARM64 Flutter engine"
           sha256sum output/AURA.apk | tee output/AURA.apk.sha256
           sha256sum -c output/AURA.apk.sha256
           echo "::notice title=Verified ARM64 APK::im.aura.messenger versionCode=$code certificate=$cert sha256=$(cut -d' ' -f1 output/AURA.apk.sha256)"
