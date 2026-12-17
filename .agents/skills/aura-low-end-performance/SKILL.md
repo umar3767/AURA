@@ -1,0 +1,5 @@
+---
+name: aura-low-end-performance
+description: Keep AURA Spatial smooth on weak Android devices; audit render cost, lifecycle and memory, implement faithful low-cost fallbacks, and verify frame budgets without sacrificing functionality.
+---
+Read docs/motion/LOW_END_PERFORMANCE.md. Review actual animation, glass, list, image and lifecycle code; reuse native Flutter APIs and existing test harness. Prioritize stable geometry, responsiveness and real functional states. Avoid live per-frame blur, full-screen repaint, excessive layers, eager lists/decodes, offscreen tickers and speculative device detection. Use a stable efficient path only where needed, respect reduced motion/high contrast, keep visuals consistent. Profile baseline and final in the same conditions if device exists; record p95 timings, jank, memory and idle behavior with evidence. If no device, report static/widget results separately and leave physical acceptance pending. No new heavy dependency, telemetry, backend change or fake FPS. Run targeted tests before costly CI.

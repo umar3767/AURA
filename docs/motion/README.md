@@ -15,3 +15,6 @@ References (consult individual sections only when needed):
 - Codex skills: https://developers.openai.com/plugins/concepts/skills
 
 Use native Flutter APIs and the installed pinned SDK; no third-party animation engine or proprietary Apple assets. The motion specifications are new proposed implementation targets authorized for this task, not claims about exact Apple animation timings. Calibrate to actual device response and keep the approved resting layout unchanged.
+
+## Required performance gate
+[LOW_END_PERFORMANCE.md](LOW_END_PERFORMANCE.md) and `$aura-low-end-performance` are mandatory for this task. Premium motion must remain responsive on weak devices; physical measurements and unverified conditions must be distinguished. This addition preserves the original approved design and current signed baseline.
