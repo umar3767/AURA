@@ -8,6 +8,8 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
+import 'package:fluffychat/widgets/presence_builder.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:fluffychat/widgets/typing_animation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,18 +23,9 @@ class TypingIndicators extends StatelessWidget {
 
     const avatarSize = Avatar.defaultSize / 2;
 
-    return StreamBuilder<Object>(
-      stream: controller.room.client.onSync.stream.where(
-        (syncUpdate) =>
-            syncUpdate.rooms?.join?[controller.room.id]?.ephemeral?.any(
-              (ephemeral) => ephemeral.type == 'm.typing',
-            ) ??
-            false,
-      ),
-      builder: (context, _) {
-        final typingUsers = controller.room.typingUsers
-          ..removeWhere((u) => u.stateKey == Matrix.of(context).client.userID);
-
+    return TypingBuilder(
+      room: controller.room,
+      builder: (context, typingUsers) {
         return Container(
           width: double.infinity,
           alignment: Alignment.center,
@@ -41,7 +34,7 @@ class TypingIndicators extends StatelessWidget {
               maxWidth: FluffyThemes.maxTimelineWidth,
             ),
             height: typingUsers.isEmpty ? 0 : avatarSize + 8,
-            duration: FluffyThemes.animationDuration,
+            duration: SpatialMotion.time(context, SpatialMotion.release),
             curve: FluffyThemes.animationCurve,
             alignment:
                 controller.timeline!.events.isNotEmpty &&
@@ -66,7 +59,7 @@ class TypingIndicators extends StatelessWidget {
                           mxContent: typingUsers.first.avatarUrl,
                           name: typingUsers.first.calcDisplayname(),
                         ),
-                      if (typingUsers.length == 2)
+                      if (typingUsers.length >= 2)
                         Padding(
                           padding: const EdgeInsets.only(left: 16),
                           child: Avatar(

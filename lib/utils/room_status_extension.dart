@@ -10,10 +10,14 @@ import 'package:matrix/matrix.dart';
 import '../config/app_config.dart';
 
 extension RoomStatusExtension on Room {
-  String getLocalizedTypingText(BuildContext context) {
+  String getLocalizedTypingText(BuildContext context, List<User> typingUsers) {
     var typingText = '';
-    final typingUsers = this.typingUsers;
-    typingUsers.removeWhere((User u) => u.id == client.userID);
+    if (typingUsers.isEmpty) return '';
+    if (isDirectChat &&
+        typingUsers.length == 1 &&
+        typingUsers.first.id == directChatMatrixID) {
+      return L10n.of(context).liveTyping;
+    }
 
     if (AppConfig.hideTypingUsernames) {
       typingText = L10n.of(context).isTyping;

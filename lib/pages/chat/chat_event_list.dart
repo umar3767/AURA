@@ -119,7 +119,8 @@ class ChatEventList extends StatelessWidget {
                                   event: events.first,
                                   timeline: timeline,
                                 ),
-                              TypingIndicators(controller),
+                              if (!controller.room.isDirectChat)
+                                TypingIndicators(controller),
                               EncryptionInfo(room: controller.room),
                             ],
                           ),

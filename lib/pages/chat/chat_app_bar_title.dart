@@ -6,7 +6,6 @@
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
-import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/sync_status_localization.dart';
 import 'package:fluffychat/utils/verified_room_extension.dart';
@@ -89,102 +88,64 @@ class ChatAppBarTitle extends StatelessWidget {
                         room.client.onSyncStatus.value ??
                         const SyncStatusUpdate(SyncStatus.waitingForResponse);
                     final hide =
-                        FluffyThemes.isColumnMode(context) ||
                         (room.client.onSync.value != null &&
-                            status.status != SyncStatus.error &&
-                            room.client.prevBatch != null);
+                        status.status != SyncStatus.error &&
+                        room.client.prevBatch != null);
                     final style = TextStyle(
                       fontSize: 13,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     );
-                    return AnimatedSize(
-                      duration: FluffyThemes.animationDuration,
-                      child: hide
-                          ? room.isDirectChat
-                                ? PresenceBuilder(
-                                    userId: room.directChatMatrixID,
-                                    builder: (context, presence) {
-                                      final statusMessage = presence?.statusMsg
-                                          ?.trim();
-
-                                      final lastActiveTimestamp =
-                                          presence?.lastActiveTimestamp;
-
-                                      final texts = [
-                                        if (presence?.currentlyActive == true)
-                                          L10n.of(context).currentlyActive
-                                        else if (lastActiveTimestamp != null)
-                                          L10n.of(context).lastActiveAgo(
-                                            lastActiveTimestamp
-                                                .localizedTimeShort(context),
+                    return hide
+                        ? room.isDirectChat
+                              ? PeerActivity(room: room, style: style)
+                              : Row(
+                                  children: [
+                                    if (room.summary.mJoinedMemberCount != null)
+                                      Flexible(
+                                        child: Text(
+                                          L10n.of(context).countParticipants(
+                                            (room.summary.mJoinedMemberCount ??
+                                                    1) +
+                                                (room
+                                                        .summary
+                                                        .mInvitedMemberCount ??
+                                                    0),
                                           ),
-                                        ?statusMessage,
-                                      ];
-                                      final text = texts.join(' ◦ ');
-                                      if (text.isEmpty) {
-                                        return const SizedBox.shrink();
-                                      }
-
-                                      return Text(
-                                        text,
-                                        style: style,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      );
-                                    },
-                                  )
-                                : Row(
-                                    children: [
-                                      if (room.summary.mJoinedMemberCount !=
-                                          null)
-                                        Flexible(
-                                          child: Text(
-                                            L10n.of(context).countParticipants(
-                                              (room
-                                                          .summary
-                                                          .mJoinedMemberCount ??
-                                                      1) +
-                                                  (room
-                                                          .summary
-                                                          .mInvitedMemberCount ??
-                                                      0),
-                                            ),
-                                            maxLines: 1,
-                                            style: style,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
+                                          maxLines: 1,
+                                          style: style,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                      if (room.topic.isNotEmpty) ...[
-                                        Text(' ◦ ', style: style),
-                                        Expanded(
-                                          child: Text(
-                                            room.topic,
-                                            style: style,
-                                            maxLines: 1,
-                                          ),
+                                      ),
+                                    if (room.topic.isNotEmpty) ...[
+                                      Text(' ◦ ', style: style),
+                                      Expanded(
+                                        child: Text(
+                                          room.topic,
+                                          style: style,
+                                          maxLines: 1,
                                         ),
-                                      ],
+                                      ),
                                     ],
-                                  )
-                          : Row(
-                              children: [
-                                SizedBox.square(
-                                  dimension: 10,
-                                  child: CircularProgressIndicator.adaptive(
-                                    strokeWidth: 1,
-                                    value: status.progress,
-                                  ),
+                                  ],
+                                )
+                        : Row(
+                            children: [
+                              SizedBox.square(
+                                dimension: 10,
+                                child: CircularProgressIndicator.adaptive(
+                                  strokeWidth: 1,
+                                  value: status.progress,
                                 ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    status.calcLocalizedString(context),
-                                    style: TextStyle(fontSize: 12),
-                                  ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  status.calcLocalizedString(context),
+                                  style: TextStyle(fontSize: 12),
                                 ),
-                              ],
-                            ),
-                    );
+                              ),
+                            ],
+                          );
                   },
                 ),
               ],

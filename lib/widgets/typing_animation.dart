@@ -3,69 +3,86 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TypingAnimation extends StatefulWidget {
   final double size;
-  const TypingAnimation({this.size = 8.0, super.key});
-
+  final bool animate;
+  const TypingAnimation({this.size = 8, this.animate = true, super.key});
   @override
   State<TypingAnimation> createState() => _TypingAnimationState();
 }
 
-class _TypingAnimationState extends State<TypingAnimation> {
-  int _tick = 0;
-
-  late final Timer _timer;
-
-  static const Duration animationDuration = Duration(milliseconds: 300);
+class _TypingAnimationState extends State<TypingAnimation>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _phase;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
 
   @override
-  void initState() {
-    _timer = Timer.periodic(animationDuration, (_) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _tick = (_tick + 1) % 4;
-      });
-    });
-    super.initState();
+  void didUpdateWidget(TypingAnimation oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    if (!widget.animate ||
+        SpatialMotion.reduced(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      _phase?.stop();
+      return;
+    }
+    final phase = _phase ??= AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+    if (!phase.isAnimating) phase.repeat();
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _phase?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final size = widget.size;
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(widget.size * 4.5, widget.size * 2),
+    painter: _Dots(
+      Theme.of(context).colorScheme.primary,
+      _phase?.isAnimating == true ? _phase : null,
+    ),
+  );
+}
 
-    return Row(
-      mainAxisSize: .min,
-      children: [
-        for (var i = 1; i <= 3; i++)
-          AnimatedContainer(
-            duration: animationDuration * 1.5,
-            curve: FluffyThemes.animationCurve,
-            width: size,
-            height: _tick == i ? size * 2 : size,
-            margin: EdgeInsets.symmetric(
-              horizontal: size / 4,
-              vertical: _tick == i ? 4 : 8,
-            ),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(size * 2),
-              color: theme.colorScheme.secondary,
-            ),
-          ),
-      ],
-    );
+class _Dots extends CustomPainter {
+  _Dots(this.color, this.phase) : super(repaint: phase);
+  final Color color;
+  final Animation<double>? phase;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final step = size.width / 3;
+    final paint = Paint();
+    for (var i = 0; i < 3; i++) {
+      final opacity = phase == null
+          ? 1.0
+          : .7 + .3 * math.cos(2 * math.pi * (phase!.value - i / 3));
+      paint.color = color.withValues(alpha: opacity);
+      canvas.drawCircle(
+        Offset(step * (i + .5), size.height / 2),
+        step / 3,
+        paint,
+      );
+    }
   }
+
+  @override
+  bool shouldRepaint(_Dots oldDelegate) =>
+      color != oldDelegate.color || phase != oldDelegate.phase;
 }

@@ -21,6 +21,7 @@ import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
+import 'package:fluffychat/utils/aura_live/activity.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -146,9 +147,23 @@ class ChatController extends State<ChatPageWithRoom>
 
   late final FocusNode inputFocus;
 
-  Timer? typingCoolDown;
-  Timer? typingTimeout;
-  bool currentlyTyping = false;
+  ActivityFeed? _typingFeed;
+  Room? _typingRoom;
+  void stopTyping() {
+    _typingFeed?.stopTyping(_typingRoom);
+    _typingFeed = null;
+    _typingRoom = null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) == false ||
+        !TickerMode.valuesOf(context).enabled) {
+      stopTyping();
+    }
+  }
+
   bool dragging = false;
 
   void onDragEntered(_) => setState(() => dragging = true);
@@ -715,7 +730,10 @@ class ChatController extends State<ChatPageWithRoom>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
+    if (state != AppLifecycleState.resumed) {
+      stopTyping();
+      return;
+    }
     if (!mounted) return;
     setReadMarker();
   }
@@ -805,15 +823,14 @@ class ChatController extends State<ChatPageWithRoom>
     timeline?.cancelSubscriptions();
     timeline = null;
     _storeInputTimeoutTimer?.cancel();
-    typingCoolDown?.cancel();
-    typingTimeout?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    stopTyping();
     sendController.dispose();
     scrollController.dispose();
     inputFocus.removeListener(_inputFocusListener);
     inputFocus.dispose();
     _displayChatDetailsColumn.dispose();
     web.window.removeEventListener('paste', _handleClipboardFilePasteWeb);
-    if (currentlyTyping) unawaited(_notifyTyping(false));
     MxcImage.clearCache(widget.room.id);
     super.dispose();
   }
@@ -821,14 +838,7 @@ class ChatController extends State<ChatPageWithRoom>
   TextEditingController sendController = TextEditingController();
 
   void setSendingClient(Client c) {
-    // first cancel typing with the old sending client
-    if (currentlyTyping) {
-      // no need to have the setting typing to false be blocking
-      typingCoolDown?.cancel();
-      typingCoolDown = null;
-      unawaited(_notifyTyping(false));
-      currentlyTyping = false;
-    }
+    stopTyping();
     // then cancel the old timeline
     // fixes bug with read reciepts and quick switching
     loadTimelineFuture = _getTimeline(eventContextId: room.fullyRead).onError(
@@ -847,6 +857,7 @@ class ChatController extends State<ChatPageWithRoom>
   });
 
   Future<void> send() async {
+    stopTyping();
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
     if (sendController.text.trim().isEmpty) return;
@@ -868,12 +879,6 @@ class ChatController extends State<ChatPageWithRoom>
       );
       if (dialogResult == OkCancelResult.cancel) return;
       parseCommands = false;
-    }
-
-    if (currentlyTyping) {
-      typingCoolDown?.cancel();
-      currentlyTyping = false;
-      unawaited(_notifyTyping(false));
     }
 
     // ignore: unawaited_futures
@@ -1157,6 +1162,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void _inputFocusListener() {
+    if (!inputFocus.hasFocus) stopTyping();
     if (showEmojiPicker && inputFocus.hasFocus) {
       setState(() => showEmojiPicker = false);
     }
@@ -1508,6 +1514,7 @@ class ChatController extends State<ChatPageWithRoom>
       ..selection = TextSelection.fromPosition(
         TextPosition(offset: sendController.text.length),
       );
+    onInputBarChanged(sendController.text);
   }
 
   void clearSelectedEvents() => setState(() {
@@ -1701,20 +1708,7 @@ class ChatController extends State<ChatPageWithRoom>
   Timer? _storeInputTimeoutTimer;
   static const Duration _storeInputTimeout = Duration(milliseconds: 500);
 
-  // Typing is transient. A rejected request must not break the editor or
-  // trigger an unhandled asynchronous error while leaving the room.
-  Future<void> _notifyTyping(bool typing) async {
-    try {
-      await room.setTyping(
-        typing,
-        timeout: typing ? const Duration(seconds: 30).inMilliseconds : null,
-      );
-    } on Exception catch (error) {
-      Logs().d('Typing notification unavailable (${error.runtimeType})');
-    }
-  }
-
-  void onInputBarChanged(String text) {
+  void onInputBarChanged(String text, {bool userInput = false}) {
     if (_inputTextIsEmpty != text.isEmpty) {
       setState(() {
         _inputTextIsEmpty = text.isEmpty;
@@ -1740,22 +1734,18 @@ class ChatController extends State<ChatPageWithRoom>
         }
       }
     }
-    if (AppSettings.sendTypingNotifications.value) {
-      typingCoolDown?.cancel();
-      typingCoolDown = Timer(const Duration(seconds: 2), () {
-        if (!mounted) return;
-        typingCoolDown = null;
-        currentlyTyping = false;
-        unawaited(_notifyTyping(false));
-      });
-      typingTimeout ??= Timer(const Duration(seconds: 30), () {
-        typingTimeout = null;
-        currentlyTyping = false;
-      });
-      if (!currentlyTyping) {
-        currentlyTyping = true;
-        unawaited(_notifyTyping(true));
-      }
+    if (text.trim().isEmpty ||
+        !inputFocus.hasFocus ||
+        ModalRoute.isCurrentOf(context) == false ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        !AppSettings.sendTypingNotifications.value) {
+      stopTyping();
+    } else if (userInput) {
+      final target = room;
+      if (!identical(_typingRoom, target)) stopTyping();
+      _typingRoom = target;
+      _typingFeed = Matrix.of(context).activityFor(target.client);
+      _typingFeed!.edited(target);
     }
   }
 
@@ -1768,6 +1758,7 @@ class ChatController extends State<ChatPageWithRoom>
       (event ?? selectedEvents.single).showInfoDialog(context);
 
   void cancelReplyEventAction() => setState(() {
+    stopTyping();
     if (editEvent != null) {
       sendController.text = pendingText;
       pendingText = '';

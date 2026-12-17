@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/aura_live/activity.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
@@ -61,6 +62,17 @@ class Matrix extends StatefulWidget {
 }
 
 class MatrixState extends State<Matrix> {
+  final _activity = <Client, ActivityFeed>{};
+  ActivityFeed activityFor(Client client) => _activity.putIfAbsent(
+    client,
+    () => ActivityFeed(
+      client,
+      foreground:
+          _lifecycleState == null ||
+          _lifecycleState == AppLifecycleState.resumed,
+    ),
+  );
+
   int _activeClient = -1;
   String? activeBundle;
 
@@ -85,9 +97,16 @@ class MatrixState extends State<Matrix> {
   int getClientIndexByMatrixId(String matrixId) =>
       widget.clients.indexWhere((client) => client.userID == matrixId);
 
+  void stopTyping() {
+    for (final feed in _activity.values) {
+      feed.stopTyping();
+    }
+  }
+
   void setActiveClient(Client? cl) {
     final i = widget.clients.indexWhere((c) => c == cl);
     if (i != -1) {
+      if (i != _activeClient) stopTyping();
       _activeClient = i;
     } else {
       Logs().w('Tried to set an unknown client ${cl!.userID} as active');
@@ -220,6 +239,7 @@ class MatrixState extends State<Matrix> {
       );
       return;
     }
+    activityFor(c);
     onRoomKeyRequestSub[name] ??= c.onRoomKeyRequest.stream.listen((
       RoomKeyRequest request,
     ) async {
@@ -259,6 +279,7 @@ class MatrixState extends State<Matrix> {
         .listen((_) {
           final loggedInWithMultipleClients = widget.clients.length > 1;
 
+          _activity.remove(c)?.dispose();
           _cancelSubs(c.clientName);
           widget.clients.remove(c);
           ClientManager.removeClientNameFromStore(c.clientName, store);
@@ -411,6 +432,9 @@ class MatrixState extends State<Matrix> {
       backgroundPush?.openRoomFromNotification(newActivity: true);
     }
     final foreground = state == AppLifecycleState.resumed;
+    for (final feed in _activity.values) {
+      feed.foreground = foreground;
+    }
     for (final client in widget.clients) {
       client.syncPresence = state == AppLifecycleState.resumed
           ? null
@@ -426,6 +450,10 @@ class MatrixState extends State<Matrix> {
   @override
   void dispose() {
     _listener?.dispose();
+    for (final feed in _activity.values) {
+      feed.dispose();
+    }
+    _activity.clear();
 
     for (final sub in onRoomKeyRequestSub.values) {
       sub.cancel();

@@ -5,7 +5,6 @@
 
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
-import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
@@ -55,16 +54,8 @@ class UserDialog extends StatelessWidget {
         userId: profile.userId,
         client: Matrix.of(context).client,
         builder: (context, presence) {
-          if (presence == null) return const SizedBox.shrink();
-          final statusMsg = presence.statusMsg;
-          final lastActiveTimestamp = presence.lastActiveTimestamp;
-          final presenceText = presence.currentlyActive == true
-              ? L10n.of(context).currentlyActive
-              : lastActiveTimestamp != null
-              ? L10n.of(
-                  context,
-                ).lastActiveAgo(lastActiveTimestamp.localizedTimeShort(context))
-              : null;
+          final statusMsg = presence?.statusMsg;
+          final presenceText = presenceLabel(context, presence);
           return Column(
             spacing: 8,
             mainAxisSize: .min,

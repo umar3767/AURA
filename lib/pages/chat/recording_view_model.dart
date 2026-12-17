@@ -24,7 +24,23 @@ import 'events/audio_player.dart';
 class RecordingViewModel extends StatefulWidget {
   final Widget Function(BuildContext, RecordingViewModelState) builder;
 
-  const RecordingViewModel({required this.builder, super.key});
+  final VoidCallback? onStarted;
+  final AudioRecorder Function() createRecorder;
+  final Future<String> Function(String) recordingPath;
+
+  const RecordingViewModel({
+    required this.builder,
+    this.onStarted,
+    this.createRecorder = AudioRecorder.new,
+    this.recordingPath = _path,
+    super.key,
+  });
+
+  static Future<String> _path(String name) async {
+    if (kIsWeb) return '';
+    final tempDir = await getTemporaryDirectory();
+    return path_lib.join(tempDir.path, name);
+  }
 
   @override
   RecordingViewModelState createState() => RecordingViewModelState();
@@ -34,7 +50,13 @@ class RecordingViewModelState extends State<RecordingViewModel> {
   Timer? _recorderSubscription;
   Duration duration = Duration.zero;
 
-  bool get isRecording => _audioRecorder != null;
+  // Permission, allocation and encoder setup are not recording activity.
+  bool _started = false;
+  bool _starting = false;
+  bool _holdsWakeLock = false;
+  bool _changing = false;
+  bool get hasRecording => _started;
+  bool get isRecording => _started && !isPaused && !_changing;
 
   AudioRecorder? _audioRecorder;
   final List<double> amplitudeTimeline = [];
@@ -44,6 +66,16 @@ class RecordingViewModelState extends State<RecordingViewModel> {
   bool isPaused = false;
 
   Future<void> startRecording(Room room) async {
+    if (_starting || _audioRecorder != null) return;
+    _starting = true;
+    try {
+      await _start(room);
+    } finally {
+      _starting = false;
+    }
+  }
+
+  Future<void> _start(Room room) async {
     room.client.getConfig(); // Preload server file configuration.
     if (PlatformInfos.isAndroid) {
       final info = await DeviceInfoPlugin().androidInfo;
@@ -58,12 +90,14 @@ class RecordingViewModelState extends State<RecordingViewModel> {
         return;
       }
     }
-    if (await AudioRecorder().hasPermission() == false) return;
-
-    final audioRecorder = _audioRecorder ??= AudioRecorder();
-    setState(() {});
-
+    final audioRecorder = _audioRecorder = widget.createRecorder();
     try {
+      final permitted = await audioRecorder.hasPermission();
+      if (!mounted || _audioRecorder != audioRecorder) return;
+      if (!permitted) {
+        _reset();
+        return;
+      }
       final codec =
           await audioRecorder.isEncoderSupported(AudioEncoder.opus) &&
               !(PlatformInfos.isMacOS || PlatformInfos.isIOS)
@@ -71,24 +105,12 @@ class RecordingViewModelState extends State<RecordingViewModel> {
           : AudioEncoder.aacLc;
       fileName =
           'voice_message_${DateTime.now().millisecondsSinceEpoch}.${codec.fileExtension}';
-      String? path;
-      if (!kIsWeb) {
-        final tempDir = await getTemporaryDirectory();
-        path = path_lib.join(tempDir.path, fileName);
-      }
-
-      final result = await audioRecorder.hasPermission();
-      if (result != true) {
-        if (!mounted) return;
-        showOkAlertDialog(
-          context: context,
-          title: L10n.of(context).oopsSomethingWentWrong,
-          message: L10n.of(context).noPermission,
-        );
-        return;
-      }
+      if (!mounted || _audioRecorder != audioRecorder) return;
+      final path = await widget.recordingPath(fileName!);
+      if (!mounted || _audioRecorder != audioRecorder) return;
+      _holdsWakeLock = true;
       await WakelockPlus.enable();
-
+      if (!mounted || _audioRecorder != audioRecorder) return;
       await audioRecorder.start(
         RecordConfig(
           bitRate: AppSettings.audioRecordingBitRate.value,
@@ -99,14 +121,18 @@ class RecordingViewModelState extends State<RecordingViewModel> {
           noiseSuppress: AppSettings.audioRecordingNoiseSuppress.value,
           encoder: codec,
         ),
-        path: path ?? '',
+        path: path,
       );
-      if (!mounted) return;
-      setState(() => duration = Duration.zero);
+      if (!mounted || _audioRecorder != audioRecorder) return;
+      setState(() {
+        _started = true;
+        duration = Duration.zero;
+      });
+      widget.onStarted?.call();
       _subscribe();
     } catch (e, s) {
       Logs().w('Unable to start voice message recording', e, s);
-      if (!mounted) return;
+      if (!mounted || _audioRecorder != audioRecorder) return;
       showOkAlertDialog(
         context: context,
         title: L10n.of(context).oopsSomethingWentWrong,
@@ -125,9 +151,22 @@ class RecordingViewModelState extends State<RecordingViewModel> {
   void _subscribe() {
     _recorderSubscription?.cancel();
     _recorderSubscription = Timer.periodic(const Duration(milliseconds: 100), (
-      _,
+      timer,
     ) async {
-      final amplitude = await _audioRecorder!.getAmplitude();
+      final recorder = _audioRecorder;
+      if (recorder == null || !isRecording) return;
+      Amplitude amplitude;
+      try {
+        amplitude = await recorder.getAmplitude();
+      } on Exception {
+        return;
+      }
+      if (!mounted ||
+          recorder != _audioRecorder ||
+          !isRecording ||
+          !timer.isActive) {
+        return;
+      }
       var value = 100 + amplitude.current * 2;
       value = value < 1 ? 1 : value;
       amplitudeTimeline.add(value);
@@ -138,10 +177,18 @@ class RecordingViewModelState extends State<RecordingViewModel> {
   }
 
   void _reset() {
-    WakelockPlus.disable();
+    final recorder = _audioRecorder;
+    if (recorder != null) {
+      if (_holdsWakeLock) {
+        _holdsWakeLock = false;
+        WakelockPlus.disable();
+      }
+      unawaited(_release(recorder, _started));
+    }
     _recorderSubscription?.cancel();
-    _audioRecorder?.stop();
     _audioRecorder = null;
+    _started = false;
+    _changing = false;
 
     fileName = null;
     duration = Duration.zero;
@@ -153,20 +200,48 @@ class RecordingViewModelState extends State<RecordingViewModel> {
     setState(_reset);
   }
 
-  void pause() {
-    _audioRecorder?.pause();
-    _recorderSubscription?.cancel();
-    setState(() {
-      isPaused = true;
-    });
+  Future<void> _release(AudioRecorder recorder, bool stop) async {
+    try {
+      if (stop) await recorder.stop();
+    } on Exception {
+      // The platform may have already stopped the session.
+    } finally {
+      await recorder.dispose();
+    }
   }
 
-  void resume() {
-    _audioRecorder?.resume();
-    _subscribe();
-    setState(() {
-      isPaused = false;
-    });
+  Future<void> pause() => _setPaused(true);
+  Future<void> resume() => _setPaused(false);
+
+  Future<void> _setPaused(bool paused) async {
+    final recorder = _audioRecorder;
+    if (recorder == null || !_started || _changing || paused == isPaused) {
+      return;
+    }
+    _changing = true;
+    _recorderSubscription?.cancel();
+    try {
+      if (paused) {
+        await recorder.pause();
+      } else {
+        await recorder.resume();
+      }
+      if (!mounted || recorder != _audioRecorder) return;
+      setState(() {
+        _changing = false;
+        isPaused = paused;
+      });
+      if (!paused) {
+        widget.onStarted?.call();
+        _subscribe();
+      }
+    } on Exception {
+      if (!mounted || recorder != _audioRecorder) return;
+      setState(() {
+        _changing = false;
+      });
+      if (!isPaused) _subscribe();
+    }
   }
 
   Future<void> stopAndSend(
@@ -178,10 +253,27 @@ class RecordingViewModelState extends State<RecordingViewModel> {
     )
     onSend,
   ) async {
+    final recorder = _audioRecorder;
+    if (recorder == null || !_started || _changing) return;
+    _changing = true;
     _recorderSubscription?.cancel();
-    final path = await _audioRecorder?.stop();
-
-    if (path == null) throw ('Recording failed!');
+    String? path;
+    try {
+      path = await recorder.stop();
+    } on Exception {
+      path = null;
+    }
+    if (!mounted || recorder != _audioRecorder) return;
+    _started = false;
+    if (path == null) {
+      cancel();
+      showOkAlertDialog(
+        context: context,
+        title: L10n.of(context).oopsSomethingWentWrong,
+        message: L10n.of(context).liveRecordingFailed,
+      );
+      return;
+    }
     const waveCount = AudioPlayerWidget.wavesCount;
     final step = amplitudeTimeline.length < waveCount
         ? 1

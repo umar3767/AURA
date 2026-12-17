@@ -138,17 +138,12 @@ class Avatar extends StatelessWidget {
           PresenceBuilder(
             client: client,
             userId: presenceUserId,
+            lookup: false,
             builder: (context, presence) {
-              if (presence == null ||
-                  (presence.presence == PresenceType.offline &&
-                      presence.lastActiveTimestamp == null)) {
+              if (presence?.presence != PresenceType.online) {
                 return const SizedBox.shrink();
               }
-              final dotColor = presence.presence.isOnline
-                  ? Colors.green
-                  : presence.presence.isUnavailable
-                  ? Colors.orange
-                  : Colors.grey;
+              const dotColor = Colors.green;
               return Positioned(
                 bottom: -3,
                 right: -3,

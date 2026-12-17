@@ -55,8 +55,9 @@ class ChatInputRow extends StatelessWidget {
     );
 
     return RecordingViewModel(
+      onStarted: controller.stopTyping,
       builder: (context, recordingViewModel) {
-        if (recordingViewModel.isRecording) {
+        if (recordingViewModel.hasRecording) {
           return RecordingInputRow(
             state: recordingViewModel,
             onSend: controller.onVoiceMessageSend,
@@ -343,7 +344,8 @@ class ChatInputRow extends StatelessWidget {
                             borderRadius: BorderRadius.circular(22),
                           ),
                         ),
-                        onChanged: controller.onInputBarChanged,
+                        onChanged: (text) =>
+                            controller.onInputBarChanged(text, userInput: true),
                         suggestionEmojis:
                             getDefaultEmojiLocale(
                               AppSettings.emojiSuggestionLocale.value.isNotEmpty

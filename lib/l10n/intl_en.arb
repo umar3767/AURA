@@ -1,4 +1,22 @@
 {
+    "liveRecordingFailed": "Could not finish the voice recording.",
+    "liveOnline": "Online",
+    "liveOffline": "Offline",
+    "liveAway": "Away",
+    "liveTyping": "Typing…",
+    "liveLastSeen": "Last seen {time}",
+    "liveShareDraft": "Show text as I type",
+    "liveShareRecording": "Share voice recording status",
+    "liveUnavailable": "Unavailable on this version",
+    "liveDraftExplanation": "Both people must opt in for this chat and pair of verified devices. Your contact could see and keep what you type, including deleted text. You cannot take back what they have seen. The server may queue encrypted packets. This version of Matrix can store the original content locally and replay it. Sharing is disabled.",
+    "liveRecordingExplanation": "Only the recording status would be shared, never audio. Both people must agree separately. This version of Matrix may store and replay the signal after recording stops. Sharing is disabled.",
+    "@liveLastSeen": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
     "spatialCalls": "Calls",
     "spatialContacts": "Contacts",
     "spatialInvite": "Call invitation",
