@@ -18,17 +18,18 @@ jobs:
           python3 - "$RUNNER_TEMP/job.log" <<'PY'
           import re, sys
           lines = open(sys.argv[1], encoding='utf-8-sig').read().splitlines()
-          print("::notice::Failed step lines",len(lines))
+
           errors = []
           for line in lines:
-              line = line.split("\t")[-1].partition(' ')[2].strip()
+              line = line.split("\t",2)[-1].partition(' ')[2].strip()
               if '##[error]Process completed' in line:
                   break
               if not line or re.search('password|secret|keystore|token|alias|base64|key.properties|##',line,re.I):
                   continue
-              line = re.sub(r'https?://([^/ ]+)[^ ]*',r'\1',line)
-              if re.search('failed|error|exception|not found|gradle|could not|unable|timed out|^>|^e:|failure|reason|resolve|missing',line,re.I):
-                  errors.append(line[:280].replace('%','%25'))
-          for line in errors[-25:]:
-              print('::notice title=Build diagnosis::'+line)
+              line = re.sub(r'\?[^ ]*', '',line)
+              if re.search('status code|could not GET|could not HEAD|unable to|unknown host|timed out|connection|PKIX|not resolve org|network is unreachable|TLS|handshake|too many requests|refused|HTTP [45]',line,re.I):
+                  if line not in errors:
+                      errors.append(line)
+          for line in errors[:9]:
+              print('::notice title=Gradle download::'+line[:420].replace('%','%25'))
           PY
