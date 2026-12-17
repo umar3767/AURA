@@ -149,8 +149,6 @@ class ChatController extends State<ChatPageWithRoom>
   bool currentlyTyping = false;
   bool dragging = false;
 
-  final GlobalKey inputBarKey = GlobalKey();
-
   void onDragEntered(_) => setState(() => dragging = true);
 
   void onDragExited(_) => setState(() => dragging = false);
@@ -287,15 +285,37 @@ class ChatController extends State<ChatPageWithRoom>
     context.go('/rooms');
   }
 
-  Future<void> requestHistory([_]) async {
-    if (timeline == null || timeline!.isRequestingHistory) return;
-    Logs().v('Requesting history...');
-    await timeline?.requestHistory(historyCount: _loadHistoryCount);
+  // A visible sliver can rebuild many times. After a failed fetch wait for
+  // the explicit retry button instead of polling the homeserver on every frame.
+  bool historyFailed = false;
+  bool futureFailed = false;
+
+  Future<void> requestHistory({bool automatic = false}) async {
+    final current = timeline;
+    if (!mounted ||
+        current == null ||
+        current.isRequestingHistory ||
+        (automatic && historyFailed)) {
+      return;
+    }
+    try {
+      await current.requestHistory(historyCount: _loadHistoryCount);
+      if (mounted && current == timeline && historyFailed) {
+        setState(() => historyFailed = false);
+      }
+    } on Exception {
+      if (mounted && current == timeline) setState(() => historyFailed = true);
+    }
   }
 
-  Future<void> requestFuture() async {
+  Future<void> requestFuture({bool automatic = false}) async {
     final timeline = this.timeline;
-    if (timeline == null || timeline.isRequestingFuture) return;
+    if (!mounted ||
+        timeline == null ||
+        timeline.isRequestingFuture ||
+        (automatic && futureFailed)) {
+      return;
+    }
     Logs().v('Requesting future...');
 
     final mostRecentEvent = timeline.events.filterByVisibleInGui().firstOrNull;
@@ -314,7 +334,16 @@ class ChatController extends State<ChatPageWithRoom>
       );
     }
 
-    await timeline.requestFuture(historyCount: _loadHistoryCount);
+    try {
+      await timeline.requestFuture(historyCount: _loadHistoryCount);
+    } on Exception {
+      if (mounted && timeline == this.timeline) {
+        setState(() => futureFailed = true);
+      }
+      return;
+    }
+    if (!mounted || timeline != this.timeline) return;
+    if (futureFailed) setState(() => futureFailed = false);
 
     if (mostRecentEvent != null) {
       setReadMarker(eventId: mostRecentEvent.eventId);
@@ -628,6 +657,7 @@ class ChatController extends State<ChatPageWithRoom>
     }
     try {
       timeline?.cancelSubscriptions();
+      historyFailed = futureFailed = false;
       timeline =
           widget.timeline ??
           await room.getTimeline(
@@ -1622,22 +1652,6 @@ class ChatController extends State<ChatPageWithRoom>
 
   Timer? _storeInputTimeoutTimer;
   static const Duration _storeInputTimeout = Duration(milliseconds: 500);
-
-  double? inputBarHeight;
-
-  void updateInputBarHeight() {
-    RenderBox? renderBox;
-    if (inputBarKey.currentContext?.findRenderObject() != null) {
-      renderBox = inputBarKey.currentContext!.findRenderObject() as RenderBox;
-    }
-
-    final height = renderBox?.size.height ?? 72.0;
-    if (height != inputBarHeight) {
-      setState(() {
-        inputBarHeight = height;
-      });
-    }
-  }
 
   void onInputBarChanged(String text) {
     if (_inputTextIsEmpty != text.isEmpty) {

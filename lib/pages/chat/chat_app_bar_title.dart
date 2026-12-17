@@ -49,10 +49,10 @@ class ChatAppBarTitle extends StatelessWidget {
               name: room.getLocalizedDisplayname(
                 MatrixLocals(L10n.of(context)),
               ),
-              size: 32,
+              size: 40,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               mainAxisSize: .min,
@@ -74,7 +74,10 @@ class ChatAppBarTitle extends StatelessWidget {
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 16),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -90,7 +93,10 @@ class ChatAppBarTitle extends StatelessWidget {
                         (room.client.onSync.value != null &&
                             status.status != SyncStatus.error &&
                             room.client.prevBatch != null);
-                    final style = TextStyle(fontSize: 11);
+                    final style = TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    );
                     return AnimatedSize(
                       duration: FluffyThemes.animationDuration,
                       child: hide
@@ -119,24 +125,34 @@ class ChatAppBarTitle extends StatelessWidget {
                                         return const SizedBox.shrink();
                                       }
 
-                                      return Text(text, style: style);
+                                      return Text(
+                                        text,
+                                        style: style,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      );
                                     },
                                   )
                                 : Row(
                                     children: [
                                       if (room.summary.mJoinedMemberCount !=
                                           null)
-                                        Text(
-                                          L10n.of(context).countParticipants(
-                                            (room.summary.mJoinedMemberCount ??
-                                                    1) +
-                                                (room
-                                                        .summary
-                                                        .mInvitedMemberCount ??
-                                                    0),
+                                        Flexible(
+                                          child: Text(
+                                            L10n.of(context).countParticipants(
+                                              (room
+                                                          .summary
+                                                          .mJoinedMemberCount ??
+                                                      1) +
+                                                  (room
+                                                          .summary
+                                                          .mInvitedMemberCount ??
+                                                      0),
+                                            ),
+                                            maxLines: 1,
+                                            style: style,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                          maxLines: 1,
-                                          style: style,
                                         ),
                                       if (room.topic.isNotEmpty) ...[
                                         Text(' ◦ ', style: style),

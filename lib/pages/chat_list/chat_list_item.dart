@@ -47,6 +47,8 @@ class ChatListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    final narrow = MediaQuery.sizeOf(context).width <= 360;
+    final avatarSize = narrow ? 46.0 : SpatialTokens.avatar;
     final isMuted = room.pushRuleState != PushRuleState.notify;
     final typingText = room.getLocalizedTypingText(context);
     final lastEvent = room.lastEvent;
@@ -55,7 +57,7 @@ class ChatListItem extends StatelessWidget {
     final isDirectChat = directChatMatrixId != null;
     final hasNotifications = room.notificationCount > 0;
     final backgroundColor = activeChat
-        ? SpatialTokens.incoming
+        ? theme.colorScheme.surface.withAlpha(190)
         : Colors.transparent;
     final displayname = room.getLocalizedDisplayname(
       MatrixLocals(L10n.of(context)),
@@ -72,7 +74,7 @@ class ChatListItem extends StatelessWidget {
     final onLongPress = this.onLongPress;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 10 : 14),
       child: Material(
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.hardEdge,
@@ -93,14 +95,22 @@ class ChatListItem extends StatelessWidget {
                   : (details) =>
                         onLongPress.call(context, details.globalPosition),
               child: ListTile(
-                minVerticalPadding: 12,
+                horizontalTitleGap: 12,
+                minVerticalPadding: 10,
                 minTileHeight: SpatialTokens.rowHeight,
-                titleTextStyle: const TextStyle(color: SpatialTokens.ink, fontSize: 16, fontWeight: FontWeight.w600),
-                subtitleTextStyle: const TextStyle(color: SpatialTokens.muted, fontSize: 14),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                titleTextStyle: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+                subtitleTextStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontSize: 14,
+                ),
+                contentPadding: EdgeInsets.zero,
                 leading: SizedBox(
-                  width: SpatialTokens.avatar,
-                  height: SpatialTokens.avatar,
+                  width: avatarSize,
+                  height: avatarSize,
                   child: Stack(
                     children: [
                       if (space != null)
@@ -112,9 +122,7 @@ class ChatListItem extends StatelessWidget {
                               shapeBorder: RoundedSuperellipseBorder(
                                 side: BorderSide(
                                   width: 2,
-                                  color:
-                                      backgroundColor ??
-                                      theme.colorScheme.surface,
+                                  color: theme.colorScheme.surface,
                                 ),
                                 borderRadius: BorderRadius.circular(
                                   AppConfig.spaceBorderRadius * 0.75,
@@ -124,7 +132,7 @@ class ChatListItem extends StatelessWidget {
                                 AppConfig.spaceBorderRadius * 0.75,
                               ),
                               mxContent: space.avatar,
-                              size: SpatialTokens.avatar * 0.75,
+                              size: avatarSize * 0.75,
                               name: space.getLocalizedDisplayname(),
                             ),
                           ),
@@ -148,12 +156,10 @@ class ChatListItem extends StatelessWidget {
                               : RoundedRectangleBorder(
                                   side: BorderSide(
                                     width: 2,
-                                    color:
-                                        backgroundColor ??
-                                        theme.colorScheme.surface,
+                                    color: theme.colorScheme.surface,
                                   ),
                                   borderRadius: BorderRadius.circular(
-                                    SpatialTokens.avatar,
+                                    avatarSize,
                                   ),
                                 ),
                           borderRadius: room.isSpace
@@ -162,9 +168,7 @@ class ChatListItem extends StatelessWidget {
                                 )
                               : null,
                           mxContent: room.avatar,
-                          size: space != null
-                              ? SpatialTokens.avatar * 0.75
-                              : SpatialTokens.avatar,
+                          size: space != null ? avatarSize * 0.75 : avatarSize,
                           name: displayname,
                           presenceUserId: directChatMatrixId,
                           presenceBackgroundColor: backgroundColor,
@@ -218,7 +222,7 @@ class ChatListItem extends StatelessWidget {
                             context,
                           ),
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: room.hasNewMessages
                                 ? FontWeight.bold
                                 : null,
@@ -226,7 +230,7 @@ class ChatListItem extends StatelessWidget {
                                 ? theme.colorScheme.error
                                 : room.hasNewMessages
                                 ? theme.colorScheme.primary
-                                : null,
+                                : theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -357,7 +361,7 @@ class ChatListItem extends StatelessWidget {
                                                   ).inviteGroupChat)
                                       : body ?? L10n.of(context).noMessagesYet,
                                   softWrap: false,
-                                  maxLines: room.notificationCount >= 1 ? 2 : 1,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     decoration: room.lastEvent?.redacted == true

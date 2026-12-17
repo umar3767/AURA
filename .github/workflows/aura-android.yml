@@ -139,8 +139,18 @@ jobs:
           unzip -tq output/AURA.apk
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           test -n "$signer"
-          "$signer" verify --verbose --print-certs output/AURA.apk
+          set -o pipefail
+          "$signer" verify --verbose --print-certs output/AURA.apk | tee "$RUNNER_TEMP/verification.txt"
+          cert=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/verification.txt")
+          test "$cert" = 6389db9c74551863b75566e1f73bc4dd488d08e7f8478a87827e2811d4676ffd
+          "$(dirname "$signer")/aapt" dump badging output/AURA.apk > "$RUNNER_TEMP/badging.txt"
+          grep -q "^package: name='im[.]aura[.]messenger' " "$RUNNER_TEMP/badging.txt"
+          code=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" "$RUNNER_TEMP/badging.txt")
+          test "$code" -ge 3583
+          grep -q "^native-code: .*'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
           sha256sum output/AURA.apk | tee output/AURA.apk.sha256
+          sha256sum -c output/AURA.apk.sha256
+          echo "::notice title=Verified ARM64 APK::im.aura.messenger versionCode=$code certificate=$cert sha256=$(cut -d' ' -f1 output/AURA.apk.sha256)"
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4

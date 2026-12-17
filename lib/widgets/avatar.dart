@@ -56,6 +56,9 @@ class Avatar extends StatelessWidget {
 
     final fallbackLetters = _calcFallbackLetters();
 
+    final base = HSLColor.fromColor(
+      fallbackLetters.colorScheme.primaryContainer,
+    ).withSaturation(.27).withLightness(.49).toColor();
     final noPic =
         mxContent == null ||
         mxContent.toString().isEmpty ||
@@ -93,20 +96,30 @@ class Avatar extends StatelessWidget {
               placeholder: (_) => noPic
                   ? Container(
                       decoration: BoxDecoration(
-                        color:
-                            backgroundColor ??
-                            fallbackLetters.colorScheme.primaryContainer,
+                        color: backgroundColor,
+                        gradient: backgroundColor == null
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color.alphaBlend(
+                                    Colors.white.withAlpha(65),
+                                    base,
+                                  ),
+                                  base,
+                                ],
+                              )
+                            : null,
+                        borderRadius: borderRadius,
+                        border: Border.all(color: Colors.white.withAlpha(144)),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         fallbackLetters,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontFamily: 'RobotoMono',
-                          color:
-                              textColor ??
-                              fallbackLetters.colorScheme.onPrimaryContainer,
-                          fontWeight: FontWeight.bold,
+                          color: textColor ?? Colors.white,
+                          fontWeight: FontWeight.w600,
                           fontSize: (size / 2.5).roundToDouble(),
                         ),
                       ),

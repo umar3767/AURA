@@ -1,4 +1,10 @@
 {
+    "spatialCalls": "Calls",
+    "spatialContacts": "Contacts",
+    "spatialInvite": "Call invitation",
+    "spatialCached": "Recent invitations from locally cached chats only",
+    "spatialNoCalls": "No recent call invitations",
+    "spatialNoContacts": "No direct chats yet",
     "editImage": "Edit image",
     "@editImage": {
         "type": "String",

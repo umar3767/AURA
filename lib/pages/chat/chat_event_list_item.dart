@@ -5,7 +5,6 @@
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
-import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/events/message.dart';
 import 'package:fluffychat/utils/account_config.dart';
@@ -32,7 +31,7 @@ class ChatEventListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = [theme.secondaryBubbleColor, theme.bubbleColor];
+
     final hasWallpaper =
         controller.room.client.applicationAccountConfig.wallpaperUrl != null;
 
@@ -76,7 +75,7 @@ class ChatEventListItem extends StatelessWidget {
                     borderRadius: BorderRadius.circular(
                       AppConfig.borderRadius * 2,
                     ),
-                    color: theme.colorScheme.inverseSurface.withAlpha(200),
+                    color: theme.colorScheme.surface.withAlpha(130),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8.0,
@@ -85,8 +84,8 @@ class ChatEventListItem extends StatelessWidget {
                       child: Text(
                         event.originServerTs.localizedDate(context),
                         style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onInverseSurface,
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -119,8 +118,7 @@ class ChatEventListItem extends StatelessWidget {
             nextEvent: nextEvent,
             previousEvent: previousEvent,
             wallpaperMode: hasWallpaper,
-            scrollController: controller.scrollController,
-            colors: colors,
+
             isCollapsed: isCollapsed,
             enterThread: controller.activeThreadId == null
                 ? controller.enterThread

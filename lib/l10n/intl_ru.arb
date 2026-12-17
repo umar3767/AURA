@@ -1,4 +1,10 @@
 {
+    "spatialCalls": "Звонки",
+    "spatialContacts": "Контакты",
+    "spatialInvite": "Приглашение на звонок",
+    "spatialCached": "Только недавние приглашения из сохранённых на устройстве чатов",
+    "spatialNoCalls": "Недавних приглашений нет",
+    "spatialNoContacts": "Личных чатов пока нет",
     "@@locale": "ru",
     "@@last_modified": "2021-08-14 12:41:09.903021",
     "about": "О проекте",

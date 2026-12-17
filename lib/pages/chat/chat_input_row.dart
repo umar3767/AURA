@@ -143,7 +143,7 @@ class ChatInputRow extends StatelessWidget {
                     clipBehavior: Clip.hardEdge,
                     child: PopupMenuButton<AddPopupMenuActions>(
                       useRootNavigator: true,
-                      icon: const Icon(Icons.add_circle_outline),
+                      icon: const Icon(Icons.add),
                       iconColor: theme.colorScheme.onPrimaryContainer,
                       onSelected: controller.onAddPopupMenuButtonSelected,
                       itemBuilder: (BuildContext context) => [
@@ -284,7 +284,12 @@ class ChatInputRow extends StatelessWidget {
                       child: InputBar(
                         room: controller.room,
                         minLines: 1,
-                        maxLines: 8,
+                        maxLines:
+                            MediaQuery.sizeOf(context).height -
+                                    MediaQuery.viewInsetsOf(context).bottom <
+                                450
+                            ? 3
+                            : 8,
                         autofocus: !PlatformInfos.isMobile,
                         keyboardType: TextInputType.multiline,
                         textInputAction:
@@ -309,8 +314,18 @@ class ChatInputRow extends StatelessWidget {
                               : L10n.of(context).unencryptedMessage,
                           hintMaxLines: 1,
                           border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          filled: false,
+                          enabledBorder: OutlineInputBorder(
+                            borderSide: BorderSide.none,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          filled: true,
+                          fillColor: theme.brightness == Brightness.light
+                              ? const Color(0x85FFFFFF)
+                              : theme.colorScheme.surface,
+                          focusedBorder: OutlineInputBorder(
+                            borderSide: BorderSide.none,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
                         ),
                         onChanged: controller.onInputBarChanged,
                         suggestionEmojis:
@@ -379,7 +394,7 @@ class ChatInputRow extends StatelessWidget {
                               backgroundColor: theme.bubbleColor,
                               foregroundColor: theme.onBubbleColor,
                             ),
-                            icon: const Icon(Icons.send_outlined),
+                            icon: const Icon(Icons.arrow_upward),
                           ),
                   ),
                 ],

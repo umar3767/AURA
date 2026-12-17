@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/widgets/spatial/spatial_surface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -26,22 +27,23 @@ class UnreadBubble extends StatelessWidget {
       curve: FluffyThemes.animationCurve,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 7),
-      height: unreadBubbleSize,
-      width: !hasNotifications && !unread && !room.hasNewMessages
-          ? 0
-          : (unreadBubbleSize - 9) * room.notificationCount.toString().length +
-                9,
+      constraints: BoxConstraints(
+        minWidth: unreadBubbleSize,
+        minHeight: unreadBubbleSize,
+      ),
       decoration: BoxDecoration(
         color: room.highlightCount > 0
             ? theme.colorScheme.error
             : hasNotifications ||
                   room.markedUnread ||
                   room.membership == .invite
-            ? theme.colorScheme.primary
+            ? theme.brightness == Brightness.light
+                  ? SpatialTokens.unread
+                  : theme.colorScheme.primary
             : theme.colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(unreadBubbleSize),
       ),
-      child: hasNotifications || room.markedUnread
+      child: hasNotifications
           ? Text(
               room.notificationCount.toString(),
               style: TextStyle(
@@ -50,7 +52,7 @@ class UnreadBubble extends StatelessWidget {
                     : hasNotifications
                     ? theme.colorScheme.onPrimary
                     : theme.colorScheme.onPrimaryContainer,
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
               textAlign: .center,

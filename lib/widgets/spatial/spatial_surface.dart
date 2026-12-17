@@ -1,5 +1,5 @@
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// AURA Spatial 1.0. Shared visual primitives; no Matrix behavior.
 abstract final class SpatialTokens {
@@ -13,6 +13,16 @@ abstract final class SpatialTokens {
   static const navigation = Color(0x91FFFFFF);
   static const composer = Color(0xA1FFFFFF);
   static const incoming = Color(0xC9FFFFFF);
+  static const thread = Color(0x28FFFFFF);
+  static const settings = Color(0x45FFFFFF);
+  static const group = Color(0x85FFFFFF);
+  static const heading = TextStyle(
+    fontSize: 30,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -1,
+    height: 1.15,
+  );
+  static double spacing(double width) => width <= 360 ? 7 : gap;
   static const gap = 10.0;
   static const inset = 12.0;
   static const avatar = 52.0;
@@ -25,35 +35,60 @@ class SpatialBackground extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFC6D6E5), Color(0xFFE5DCD4)],
-        stops: [0, .8],
-      ),
-    ),
-    child: DecoratedBox(
+  Widget build(BuildContext context) {
+    if (Theme.of(context).brightness == Brightness.dark ||
+        MediaQuery.highContrastOf(context)) {
+      return ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: child,
+      );
+    }
+    return DecoratedBox(
       decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(.9, -.2),
-          radius: .85,
-          colors: [Color(0xFF91B7D4), Color(0x0091B7D4)],
+        gradient: LinearGradient(
+          begin: Alignment(-.47, -1),
+          end: Alignment(.47, 1),
+          colors: [Color(0xFFC6D6E5), Color(0xFFE5DCD4)],
+          stops: [0, .8],
         ),
       ),
       child: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: RadialGradient(
-            center: Alignment(-.76, -.8),
-            radius: .65,
-            colors: [Color(0xFFE5D8F3), Color(0x00E5D8F3)],
+            center: Alignment(.9, -.2),
+            radius: .81,
+            transform: _Ellipse(Alignment(.9, -.2)),
+            colors: [Color(0xFF91B7D4), Color(0x0091B7D4)],
           ),
         ),
-        child: child,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(-.76, -.8),
+              radius: .60,
+              transform: _Ellipse(Alignment(-.76, -.8)),
+              colors: [Color(0xFFE5D8F3), Color(0x00E5D8F3)],
+            ),
+          ),
+          child: child,
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+// CSS radial ellipses scale independently along each axis.
+class _Ellipse extends GradientTransform {
+  const _Ellipse(this.center);
+  final Alignment center;
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
+    final origin = center.withinRect(bounds);
+    final x = bounds.width / bounds.shortestSide;
+    final y = bounds.height / bounds.shortestSide;
+    return Matrix4.diagonal3Values(x, y, 1)
+      ..setTranslationRaw(origin.dx * (1 - x), origin.dy * (1 - y), 0);
+  }
 }
 
 class SpatialSurface extends StatelessWidget {
@@ -77,22 +112,55 @@ class SpatialSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
+    final theme = Theme.of(context);
+    final matte =
+        MediaQuery.highContrastOf(context) ||
+        MediaQuery.disableAnimationsOf(context);
+    final border = switch (tint) {
+      SpatialTokens.navigation => 176,
+      SpatialTokens.composer => 192,
+      SpatialTokens.thread => 96,
+      SpatialTokens.panel => 156,
+      _ => 160,
+    };
+    final dark = theme.brightness == Brightness.dark;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
-        color: blur ? tint : const Color(0xFFF0F3F7),
+        color: matte
+            ? theme.colorScheme.surfaceContainer
+            : dark
+            ? theme.colorScheme.surfaceContainerHigh.withAlpha(215)
+            : tint,
         borderRadius: shape,
-        border: Border.all(color: const Color(0x9CFFFFFF)),
+        border: Border.all(color: Colors.white.withAlpha(dark ? 35 : border)),
       ),
-      child: Padding(padding: padding, child: child),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(padding: padding, child: child),
+      ),
     );
-    return ClipRRect(
-      borderRadius: shape,
-      child: blur
-          ? BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: surface,
-            )
-          : surface,
+    final nav = tint == SpatialTokens.navigation;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: shape,
+        boxShadow: [
+          if (!matte && (nav || tint == SpatialTokens.header))
+            BoxShadow(
+              color: nav ? const Color(0x1935475B) : const Color(0x0C34455B),
+              blurRadius: 24,
+              offset: Offset(0, nav ? 8 : 6),
+            ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: shape,
+        child: blur && !matte && !dark
+            ? BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                child: surface,
+              )
+            : surface,
+      ),
     );
   }
 }

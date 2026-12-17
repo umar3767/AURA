@@ -220,6 +220,12 @@ class ChatListController extends State<ChatList>
     SearchUserDirectoryResponse? userSearchResult;
     QueryPublicRoomsResponse? roomSearchResult;
     final searchQuery = searchController.text.trim();
+    final server = searchServer;
+    bool isCurrent() =>
+        mounted &&
+        isSearchMode &&
+        server == searchServer &&
+        searchController.text.trim() == searchQuery;
     try {
       roomSearchResult = await client.queryPublicRooms(
         server: searchServer,
@@ -248,18 +254,19 @@ class ChatListController extends State<ChatList>
           );
         }
       }
+      if (!isCurrent()) return;
       userSearchResult = await client.searchUserDirectory(
-        searchController.text,
+        searchQuery,
         limit: 20,
       );
     } catch (e, s) {
       Logs().w('Searching has crashed', e, s);
-      if (!mounted) return;
+      if (!mounted || !isCurrent()) return;
       scaffoldMessenger.showSnackBar(
         SnackBar(content: Text(e.toLocalizedString(context))),
       );
     }
-    if (!isSearchMode) return;
+    if (!isCurrent()) return;
     setState(() {
       isSearching = false;
       this.roomSearchResult = roomSearchResult;
@@ -300,6 +307,7 @@ class ChatListController extends State<ChatList>
   }
 
   void cancelSearch({bool unfocus = true}) {
+    _coolDown?.cancel();
     setState(() {
       searchController.clear();
       isSearchMode = false;
@@ -481,6 +489,7 @@ class ChatListController extends State<ChatList>
 
   @override
   void dispose() {
+    _coolDown?.cancel();
     _intentDataStreamSubscription?.cancel();
     _intentFileStreamSubscription?.cancel();
     _callEventSubscription?.cancel();

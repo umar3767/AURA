@@ -318,7 +318,11 @@ class HtmlMessage extends StatelessWidget {
                     ),
                   ..._renderWithLineBreaks(node.nodes, context, depth: depth),
                 ],
-                style: TextStyle(fontSize: fontSize, color: textColor),
+                style: TextStyle(
+                  fontSize: fontSize,
+                  color: textColor,
+                  height: 1.35,
+                ),
               ),
             ),
           ),
@@ -518,7 +522,11 @@ class HtmlMessage extends StatelessWidget {
                       ),
                   ],
                 ),
-                style: TextStyle(fontSize: fontSize, color: textColor),
+                style: TextStyle(
+                  fontSize: fontSize,
+                  color: textColor,
+                  height: 1.35,
+                ),
               ),
             ),
           ),
@@ -556,7 +564,11 @@ class HtmlMessage extends StatelessWidget {
       default:
         return TextSpan(
           style: switch (node.localName) {
-            'body' => TextStyle(fontSize: fontSize, color: textColor),
+            'body' => TextStyle(
+              fontSize: fontSize,
+              color: textColor,
+              height: 1.35,
+            ),
             'a' => linkStyle,
             'strong' || 'b' => const TextStyle(fontWeight: FontWeight.bold),
             'em' || 'i' => const TextStyle(fontStyle: FontStyle.italic),
@@ -594,7 +606,7 @@ class HtmlMessage extends StatelessWidget {
     final configuredMaxLines = AppSettings.messagePreviewMaxLines.value;
     final maxLines = configuredMaxLines <= 0 ? null : configuredMaxLines;
     final span = _renderHtml(element, context);
-    final style = TextStyle(fontSize: fontSize, color: textColor);
+    final style = TextStyle(fontSize: fontSize, color: textColor, height: 1.35);
 
     if (maxLines == null) {
       return Text.rich(

@@ -5,7 +5,6 @@
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:fluffychat/config/setting_keys.dart';
-import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/chat_event_list_item.dart';
@@ -34,7 +33,7 @@ class ChatEventList extends StatelessWidget {
       return const Center(child: CupertinoActivityIndicator());
     }
 
-    final horizontalPadding = FluffyThemes.isColumnMode(context) ? 8.0 : 0.0;
+    const horizontalPadding = 8.0;
 
     final events = timeline.events.filterByVisibleInGui(
       threadId: controller.activeThreadId,
@@ -55,7 +54,11 @@ class ChatEventList extends StatelessWidget {
     return SelectionArea(
       child: MediaQuery(
         data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(AppSettings.fontSizeFactor.value),
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(16) /
+                16 *
+                AppSettings.fontSizeFactor.value,
+          ),
         ),
         child: CustomScrollView(
           reverse: true,
@@ -71,21 +74,19 @@ class ChatEventList extends StatelessWidget {
             SliverPadding(
               key: controller.footerSliverKey,
               padding: EdgeInsets.only(
-                bottom:
-                    8 +
-                    (controller.inputBarHeight ??
-                        (72 + (FluffyThemes.isColumnMode(context) ? 16 : 0))),
+                bottom: 16,
                 left: horizontalPadding,
                 right: horizontalPadding,
               ),
               // Only request more events once the footer is in view:
               sliver: SliverLayoutBuilder(
                 builder: (context, constraints) {
-                  if (timeline.canRequestFuture &&
+                  if (!controller.futureFailed &&
+                      timeline.canRequestFuture &&
                       !timeline.isRequestingFuture &&
                       constraints.remainingCacheExtent > 0) {
                     WidgetsBinding.instance.addPostFrameCallback(
-                      (_) => controller.requestFuture(),
+                      (_) => controller.requestFuture(automatic: true),
                     );
                   }
                   return SliverToBoxAdapter(
@@ -100,7 +101,11 @@ class ChatEventList extends StatelessWidget {
                                       strokeWidth: 2,
                                     )
                                   : const Icon(Icons.arrow_downward_outlined),
-                              label: Text(L10n.of(context).loadMore),
+                              label: Text(
+                                controller.futureFailed
+                                    ? L10n.of(context).tryAgain
+                                    : L10n.of(context).loadMore,
+                              ),
                             ),
                           )
                         : Column(
@@ -177,7 +182,7 @@ class ChatEventList extends StatelessWidget {
             // Request history button or progress indicator:
             SliverPadding(
               padding: EdgeInsets.only(
-                top: 8 + MediaQuery.paddingOf(context).top,
+                top: 16,
                 left: horizontalPadding,
                 right: horizontalPadding,
               ),
@@ -185,11 +190,12 @@ class ChatEventList extends StatelessWidget {
               sliver: SliverLayoutBuilder(
                 builder: (context, constraints) {
                   if (controller.activeThreadId == null &&
+                      !controller.historyFailed &&
                       timeline.canRequestHistory &&
                       !timeline.isRequestingHistory &&
                       constraints.remainingCacheExtent > 0) {
                     WidgetsBinding.instance.addPostFrameCallback(
-                      controller.requestHistory,
+                      (_) => controller.requestHistory(automatic: true),
                     );
                   }
                   return SliverToBoxAdapter(
@@ -207,7 +213,11 @@ class ChatEventList extends StatelessWidget {
                                       strokeWidth: 2,
                                     )
                                   : const Icon(Icons.arrow_upward_outlined),
-                              label: Text(L10n.of(context).loadMore),
+                              label: Text(
+                                controller.historyFailed
+                                    ? L10n.of(context).tryAgain
+                                    : L10n.of(context).loadMore,
+                              ),
                             ),
                           ),
                   );
