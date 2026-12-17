@@ -17,3 +17,9 @@ Read scoped files and git diff first; use rg to find concrete symbols, not entir
 - `$aura-spatial-audit`: compare the draft to the canonical prototype and review prior changes.
 - `$aura-flutter-ui`: implement real Flutter screens with preserved functionality.
 - `$aura-release-check`: targeted checks, regression testing, CI and signed APK verification.
+
+## Official Flutter skills (vendored, use on demand)
+- `$flutter-build-responsive-layout`: verify responsive layout, constraints and safe areas.
+- `$flutter-fix-layout-issues`: diagnose overflow and constraint failures; use local analyzer/tests if Flutter MCP is unavailable.
+- `$flutter-add-widget-test`: regression tests for navigation, composition, keyboard, interactions and layout.
+These are upstream Flutter Authors skills from https://github.com/flutter/agent-plugins, preserved with their licenses. Use only the relevant skill; do not read all six skills at startup. The AURA brief and original HTML override generic design suggestions. Do not install a broad web-design plugin or generate a replacement mockup for this native Flutter task. Optional official OpenAI Product Design/Browser tools can help render and compare the HTML when available, but they are not a replacement for Flutter/device tests. Do not require external plugins or spend time installing them if the environment cannot support them.
