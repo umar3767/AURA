@@ -101,6 +101,31 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
     await tester.pump();
     expect(tester.takeException(), isNull);
+    final input = find.descendant(
+      of: find.byKey(const Key('chat_page')),
+      matching: find.byType(TextField),
+    );
+    expect(input, findsOneWidget);
+    final draft = List.filled(
+      10,
+      'Long multiline message in a narrow viewport',
+    ).join(' ');
+    await tester.enterText(input, draft);
+    await tester.pump(const Duration(milliseconds: 600));
+    final send = find.byKey(const Key('send_button'));
+    expect(send, findsOneWidget);
+    expect(tester.getBottomRight(send).dy, lessThanOrEqualTo(360));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    await tester.enterText(input, '');
+    tester.view.resetViewInsets();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ChatListHeader), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 11));
   });

@@ -782,7 +782,7 @@ class ChatController extends State<ChatPageWithRoom>
     inputFocus.dispose();
     _displayChatDetailsColumn.dispose();
     web.window.removeEventListener('paste', _handleClipboardFilePasteWeb);
-    if (currentlyTyping) room.setTyping(false);
+    if (currentlyTyping) unawaited(_notifyTyping(false));
     MxcImage.clearCache(widget.room.id);
     super.dispose();
   }
@@ -795,7 +795,7 @@ class ChatController extends State<ChatPageWithRoom>
       // no need to have the setting typing to false be blocking
       typingCoolDown?.cancel();
       typingCoolDown = null;
-      room.setTyping(false);
+      unawaited(_notifyTyping(false));
       currentlyTyping = false;
     }
     // then cancel the old timeline
@@ -842,7 +842,7 @@ class ChatController extends State<ChatPageWithRoom>
     if (currentlyTyping) {
       typingCoolDown?.cancel();
       currentlyTyping = false;
-      room.setTyping(false);
+      unawaited(_notifyTyping(false));
     }
 
     // ignore: unawaited_futures
@@ -1653,6 +1653,19 @@ class ChatController extends State<ChatPageWithRoom>
   Timer? _storeInputTimeoutTimer;
   static const Duration _storeInputTimeout = Duration(milliseconds: 500);
 
+  // Typing is transient. A rejected request must not break the editor or
+  // trigger an unhandled asynchronous error while leaving the room.
+  Future<void> _notifyTyping(bool typing) async {
+    try {
+      await room.setTyping(
+        typing,
+        timeout: typing ? const Duration(seconds: 30).inMilliseconds : null,
+      );
+    } on Exception catch (error) {
+      Logs().d('Typing notification unavailable (${error.runtimeType})');
+    }
+  }
+
   void onInputBarChanged(String text) {
     if (_inputTextIsEmpty != text.isEmpty) {
       setState(() {
@@ -1685,7 +1698,7 @@ class ChatController extends State<ChatPageWithRoom>
         if (!mounted) return;
         typingCoolDown = null;
         currentlyTyping = false;
-        room.setTyping(false);
+        unawaited(_notifyTyping(false));
       });
       typingTimeout ??= Timer(const Duration(seconds: 30), () {
         typingTimeout = null;
@@ -1693,10 +1706,7 @@ class ChatController extends State<ChatPageWithRoom>
       });
       if (!currentlyTyping) {
         currentlyTyping = true;
-        room.setTyping(
-          true,
-          timeout: const Duration(seconds: 30).inMilliseconds,
-        );
+        unawaited(_notifyTyping(true));
       }
     }
   }
