@@ -15,6 +15,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat_view.dart';
 import 'package:fluffychat/pages/chat/event_info_dialog.dart';
+import 'package:fluffychat/pages/chat/message_entrances.dart';
 import 'package:fluffychat/pages/chat/start_poll_bottom_sheet.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
@@ -36,6 +37,7 @@ import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:fluffychat/widgets/share_scaffold_dialog.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -617,15 +619,41 @@ class ChatController extends State<ChatPageWithRoom>
     scrollUpBannerEventId = eventId;
   });
 
-  String? animateInEventId;
+  final entrances = MessageEntrances();
 
-  Future<void> _insert(int index) async {
-    if (index > 0) return;
-    final firstEvent = timeline?.events.firstOrNull;
-    final eventId = firstEvent?.transactionId ?? firstEvent?.eventId;
-    animateInEventId = eventId;
-    await Future.delayed(FluffyThemes.animationDuration);
-    if (animateInEventId == eventId) animateInEventId = null;
+  void _insert(int index) {
+    final current = timeline;
+    if (!mounted ||
+        current == null ||
+        index != 0 ||
+        current.events.isEmpty ||
+        !current.allowNewEvent ||
+        current.isRequestingFuture ||
+        current.isRequestingHistory ||
+        _scrolledUp ||
+        futureSplitEventId != null ||
+        !scrollController.hasClients ||
+        SpatialMotion.reduced(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    final event = current.events.first;
+    if (event.senderId != room.client.userID ||
+        !event.status.isSending ||
+        event.relationshipType == RelationshipTypes.edit ||
+        (event.type != EventTypes.Message &&
+            event.type != EventTypes.Sticker)) {
+      return;
+    }
+    entrances.inserted(
+      eventId: event.eventId,
+      transactionId: event.transactionId,
+      localSending: event.status.isSending,
+      liveEdge: current.allowNewEvent && !_scrolledUp,
+    );
+    // Drop entries that did not become visible in this frame, including
+    // events in another thread. Scrolling back must never replay history.
+    WidgetsBinding.instance.addPostFrameCallback((_) => entrances.expire());
   }
 
   void updateView() {
@@ -668,7 +696,10 @@ class ChatController extends State<ChatPageWithRoom>
     } catch (e, s) {
       Logs().w('Unable to load timeline on event ID $eventContextId', e, s);
       if (!mounted) return;
-      timeline = await room.getTimeline(onUpdate: updateView);
+      timeline = await room.getTimeline(
+        onUpdate: updateView,
+        onInsert: _insert,
+      );
       if (!mounted) return;
       if (e is TimeoutException || e is IOException) {
         _showScrollUpMaterialBanner(eventContextId!);
@@ -1414,6 +1445,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> scrollDown() async {
+    if (timeline == null) return;
     if (!timeline!.allowNewEvent) {
       setState(() {
         timeline = null;
@@ -1427,9 +1459,25 @@ class ChatController extends State<ChatPageWithRoom>
       });
       await loadTimelineFuture;
     }
-    // Without split, offset 0 is the bottom of the list again:
-    setState(() => futureSplitEventId = null);
-    scrollController.jumpTo(0);
+    if (!mounted) return;
+    // A changed center invalidates the previous sliver coordinates.
+    final split = futureSplitEventId != null;
+    if (split) setState(() => futureSplitEventId = null);
+    if (!scrollController.hasClients) return;
+    final distance = scrollController.offset.abs();
+    if (split ||
+        SpatialMotion.reduced(context) ||
+        distance > scrollController.position.viewportDimension * 3) {
+      scrollController.jumpTo(0);
+    } else {
+      await scrollController.animateTo(
+        0,
+        duration: Duration(
+          milliseconds: (160 + distance / 12).clamp(160, 320).round(),
+        ),
+        curve: SpatialMotion.arrive,
+      );
+    }
   }
 
   void onEmojiSelected(_, Emoji? emoji) {

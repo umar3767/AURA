@@ -45,7 +45,8 @@ void main() {
             await tester.pump(const Duration(milliseconds: 100));
 
             await tester.loadAssets();
-            await tester.pump(const Duration(milliseconds: 100));
+            // Compare the resting layout, not an intermediate arrival frame.
+            await tester.pump(const Duration(milliseconds: 350));
             await tester.expectScreenshot(
               device.device,
               '${themeMode.name}_chat_list_page',

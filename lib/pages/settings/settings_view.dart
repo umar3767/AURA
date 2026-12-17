@@ -10,6 +10,7 @@ import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' hide Result;
@@ -40,7 +41,17 @@ class SettingsView extends StatelessWidget {
         body: SpatialFrame(
           tab: SpatialTab.settings,
           body: ListTileTheme(
-            iconColor: theme.colorScheme.onSurface,
+            data: ListTileThemeData(
+              iconColor: theme.colorScheme.onSurface,
+              minTileHeight: 51,
+              horizontalTitleGap: 12,
+              titleTextStyle: theme.textTheme.bodyLarge?.copyWith(
+                letterSpacing: 0,
+                color: theme.colorScheme.onSurface,
+                fontSize: 16,
+                height: 1.25,
+              ),
+            ),
             child: ListView(
               key: const Key('SettingsListViewContent'),
               children: <Widget>[
@@ -150,31 +161,36 @@ class SettingsView extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        TextButton.icon(
-                          onPressed: controller.setDisplaynameAction,
-                          icon: const Icon(Icons.edit_outlined, size: 16),
-                          style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.onSurface,
-                            iconColor: theme.colorScheme.onSurface,
-                          ),
-                          label: Text(
-                            displayname,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w600,
+                        SpatialPress(
+                          child: TextButton.icon(
+                            onPressed: controller.setDisplaynameAction,
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            style: TextButton.styleFrom(
+                              foregroundColor: theme.colorScheme.onSurface,
+                              iconColor: theme.colorScheme.onSurface,
+                            ),
+                            label: Text(
+                              displayname,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                                letterSpacing: 0,
+                              ),
                             ),
                           ),
                         ),
                         TextButton(
                           onPressed: () => FluffyShare.share(mxid, context),
                           style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.secondary,
+                            foregroundColor: theme.colorScheme.onSurfaceVariant,
                             iconColor: theme.colorScheme.secondary,
                           ),
                           child: Text(
                             mxid,
+                            style: const TextStyle(fontSize: 13),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

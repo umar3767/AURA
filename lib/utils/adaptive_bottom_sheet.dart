@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<T?> showAdaptiveBottomSheet<T>({
@@ -18,6 +19,7 @@ Future<T?> showAdaptiveBottomSheet<T>({
 }) {
   if (FluffyThemes.isColumnMode(context)) {
     return showDialog<T>(
+      animationStyle: SpatialMotion.menu(context),
       context: context,
       useRootNavigator: useRootNavigator,
       barrierDismissible: isDismissible,
@@ -40,6 +42,12 @@ Future<T?> showAdaptiveBottomSheet<T>({
   }
 
   return showModalBottomSheet<T>(
+    sheetAnimationStyle: SpatialMotion.reduced(context)
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: SpatialMotion.push,
+            reverseDuration: SpatialMotion.dismiss,
+          ),
     context: context,
     builder: (context) => ConstrainedBox(
       constraints: BoxConstraints(

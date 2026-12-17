@@ -11,13 +11,12 @@ import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/room_status_extension.dart';
 import 'package:fluffychat/widgets/hover_builder.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:fluffychat/widgets/typing_animation.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
-import '../../config/themes.dart';
 import '../../utils/date_time_extension.dart';
 import '../../widgets/avatar.dart';
 import '../../widgets/spatial/spatial_surface.dart';
@@ -86,7 +85,7 @@ class ChatListItem extends StatelessWidget {
               onLongPressStart: onLongPress == null
                   ? null
                   : (details) {
-                      HapticFeedback.heavyImpact();
+                      SpatialMotion.feedback(context);
                       onLongPress.call(context, details.globalPosition);
                     },
               // Web context menu conflicts with native one
@@ -101,11 +100,15 @@ class ChatListItem extends StatelessWidget {
                 titleTextStyle: theme.textTheme.titleMedium?.copyWith(
                   color: theme.colorScheme.onSurface,
                   fontSize: 16,
+                  height: 1.25,
+                  letterSpacing: 0,
                   fontWeight: FontWeight.w600,
                 ),
                 subtitleTextStyle: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontSize: 14,
+                  height: 1.22,
+                  letterSpacing: 0,
                 ),
                 contentPadding: EdgeInsets.zero,
                 leading: SizedBox(
@@ -236,161 +239,166 @@ class ChatListItem extends StatelessWidget {
                       ),
                   ],
                 ),
-                subtitle: Row(
-                  children: [
-                    if (room.hasActiveMatrixRtcCall)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 4.0),
-                        child: ActiveCallIndicator(room: room),
-                      ),
-                    if (typingText.isEmpty &&
-                        ownMessage &&
-                        room.lastEvent?.status.isSending == true) ...[
-                      const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator.adaptive(
-                          strokeWidth: 2,
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Row(
+                    children: [
+                      if (room.hasActiveMatrixRtcCall)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4.0),
+                          child: ActiveCallIndicator(room: room),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                    AnimatedSize(
-                      clipBehavior: Clip.hardEdge,
-                      duration: FluffyThemes.animationDuration,
-                      curve: FluffyThemes.animationCurve,
-                      child: typingText.isNotEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.only(right: 4.0),
-                              child: TypingAnimation(size: 4.0),
-                            )
-                          : room.lastEvent?.relationshipType ==
-                                RelationshipTypes.thread
-                          ? Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: theme.colorScheme.outline,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  AppConfig.borderRadius,
-                                ),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8.0,
-                              ),
-                              margin: const EdgeInsets.only(right: 4.0),
-                              child: Row(
-                                mainAxisSize: .min,
-                                children: [
-                                  Icon(
-                                    Icons.message_outlined,
-                                    size: 12,
+                      if (typingText.isEmpty &&
+                          ownMessage &&
+                          room.lastEvent?.status.isSending == true) ...[
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      SpatialResize(
+                        curve: SpatialMotion.change,
+                        duration: SpatialMotion.selection,
+                        child: typingText.isNotEmpty
+                            ? Padding(
+                                padding: const EdgeInsets.only(right: 4.0),
+                                child: TypingAnimation(size: 4.0),
+                              )
+                            : room.lastEvent?.relationshipType ==
+                                  RelationshipTypes.thread
+                            ? Container(
+                                decoration: BoxDecoration(
+                                  border: Border.all(
                                     color: theme.colorScheme.outline,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    L10n.of(context).thread,
-                                    style: TextStyle(fontSize: 11),
+                                  borderRadius: BorderRadius.circular(
+                                    AppConfig.borderRadius,
                                   ),
-                                ],
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    Expanded(
-                      child: room.isSpace && room.membership == Membership.join
-                          ? Text(
-                              L10n.of(
-                                context,
-                              ).countChats(room.spaceChildren.length),
-                            )
-                          : typingText.isNotEmpty
-                          ? Text(
-                              typingText,
-                              style: TextStyle(
-                                color: theme.colorScheme.primary,
-                              ),
-                              maxLines: 1,
-                              softWrap: false,
-                            )
-                          : FutureBuilder(
-                              key: ValueKey(
-                                '${lastEvent?.eventId}_${lastEvent?.type}_${lastEvent?.redacted}',
-                              ),
-                              future: needLastEventSender
-                                  ? lastEvent.fetchSenderUser()
-                                  : null,
-                              builder: (context, snapshot) {
-                                var body = lastEvent?.calcLocalizedBody(
-                                  MatrixLocals(L10n.of(context)),
-                                  hideReply: true,
-                                  hideEdit: true,
-                                  plaintextBody: true,
-                                  removeMarkdown: true,
-                                );
-                                if (lastEvent != null &&
-                                    body != null &&
-                                    (!isDirectChat ||
-                                        directChatMatrixId !=
-                                            room.lastEvent?.senderId)) {
-                                  body = L10n.of(context).senderMessage(
-                                    lastEvent.senderId == room.client.userID
-                                        ? L10n.of(context).you
-                                        : snapshot.data?.calcDisplayname() ??
-                                              lastEvent
-                                                  .senderFromMemoryOrFallback
-                                                  .calcDisplayname(),
-                                    body,
-                                  );
-                                }
-                                return Text(
-                                  room.membership == Membership.invite
-                                      ? room
-                                                .getState(
-                                                  EventTypes.RoomMember,
-                                                  room.client.userID!,
-                                                )
-                                                ?.content
-                                                .tryGet<String>('reason') ??
-                                            (isDirectChat
-                                                ? L10n.of(
-                                                    context,
-                                                  ).newChatRequest
-                                                : L10n.of(
-                                                    context,
-                                                  ).inviteGroupChat)
-                                      : body ?? L10n.of(context).noMessagesYet,
-                                  softWrap: false,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    decoration: room.lastEvent?.redacted == true
-                                        ? TextDecoration.lineThrough
-                                        : null,
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-                    const SizedBox(width: 8),
-                    UnreadBubble(room: room),
-                    if (hovered && onLongPress != null)
-                      Builder(
-                        builder: (context) => IconButton(
-                          iconSize: 20,
-                          padding: EdgeInsets.zero,
-                          hoverColor: Colors.transparent,
-                          splashColor: Colors.transparent,
-                          mouseCursor: MouseCursor.defer,
-                          constraints: const BoxConstraints(),
-                          style: IconButton.styleFrom(
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          icon: Icon(Icons.adaptive.more_outlined),
-                          onPressed: () => onLongPress(context),
-                        ),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8.0,
+                                ),
+                                margin: const EdgeInsets.only(right: 4.0),
+                                child: Row(
+                                  mainAxisSize: .min,
+                                  children: [
+                                    Icon(
+                                      Icons.message_outlined,
+                                      size: 12,
+                                      color: theme.colorScheme.outline,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      L10n.of(context).thread,
+                                      style: TextStyle(fontSize: 11),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox.shrink(),
                       ),
-                  ],
+                      Expanded(
+                        child:
+                            room.isSpace && room.membership == Membership.join
+                            ? Text(
+                                L10n.of(
+                                  context,
+                                ).countChats(room.spaceChildren.length),
+                              )
+                            : typingText.isNotEmpty
+                            ? Text(
+                                typingText,
+                                style: TextStyle(
+                                  color: theme.colorScheme.primary,
+                                ),
+                                maxLines: 1,
+                                softWrap: false,
+                              )
+                            : FutureBuilder(
+                                key: ValueKey(
+                                  '${lastEvent?.eventId}_${lastEvent?.type}_${lastEvent?.redacted}',
+                                ),
+                                future: needLastEventSender
+                                    ? lastEvent.fetchSenderUser()
+                                    : null,
+                                builder: (context, snapshot) {
+                                  var body = lastEvent?.calcLocalizedBody(
+                                    MatrixLocals(L10n.of(context)),
+                                    hideReply: true,
+                                    hideEdit: true,
+                                    plaintextBody: true,
+                                    removeMarkdown: true,
+                                  );
+                                  if (lastEvent != null &&
+                                      body != null &&
+                                      (!isDirectChat ||
+                                          directChatMatrixId !=
+                                              room.lastEvent?.senderId)) {
+                                    body = L10n.of(context).senderMessage(
+                                      lastEvent.senderId == room.client.userID
+                                          ? L10n.of(context).you
+                                          : snapshot.data?.calcDisplayname() ??
+                                                lastEvent
+                                                    .senderFromMemoryOrFallback
+                                                    .calcDisplayname(),
+                                      body,
+                                    );
+                                  }
+                                  return Text(
+                                    room.membership == Membership.invite
+                                        ? room
+                                                  .getState(
+                                                    EventTypes.RoomMember,
+                                                    room.client.userID!,
+                                                  )
+                                                  ?.content
+                                                  .tryGet<String>('reason') ??
+                                              (isDirectChat
+                                                  ? L10n.of(
+                                                      context,
+                                                    ).newChatRequest
+                                                  : L10n.of(
+                                                      context,
+                                                    ).inviteGroupChat)
+                                        : body ??
+                                              L10n.of(context).noMessagesYet,
+                                    softWrap: false,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      decoration:
+                                          room.lastEvent?.redacted == true
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                      const SizedBox(width: 8),
+                      UnreadBubble(room: room),
+                      if (hovered && onLongPress != null)
+                        Builder(
+                          builder: (context) => IconButton(
+                            iconSize: 20,
+                            padding: EdgeInsets.zero,
+                            hoverColor: Colors.transparent,
+                            splashColor: Colors.transparent,
+                            mouseCursor: MouseCursor.defer,
+                            constraints: const BoxConstraints(),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: Icon(Icons.adaptive.more_outlined),
+                            onPressed: () => onLongPress(context),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 onTap: onTap,
                 trailing: onForget == null

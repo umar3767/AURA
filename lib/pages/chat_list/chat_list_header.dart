@@ -10,6 +10,8 @@ import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/chat_list/client_chooser_button.dart';
 import 'package:fluffychat/utils/sync_status_localization.dart';
 import 'package:fluffychat/widgets/aura_logo.dart';
+import 'package:fluffychat/widgets/spatial/spatial_glyph.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -38,32 +40,54 @@ class ChatListHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!searching) ...[
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: () => context.go('/rooms/settings'),
-                icon: const AuraLogo(
-                  size: 24,
-                  style: AuraLogoStyle.monochrome,
-                  decorative: true,
+        SpatialResize(
+          alignment: AlignmentDirectional.bottomStart,
+          child: searching
+              ? const SizedBox(width: double.infinity)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        SpatialPress(
+                          child: TextButton.icon(
+                            onPressed: () => context.go('/rooms/settings'),
+                            icon: const AuraLogo(
+                              size: 24,
+                              style: AuraLogoStyle.monochrome,
+                              decorative: true,
+                            ),
+                            label: const Text(
+                              'AURA',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        ClientChooserButton(controller),
+                        SpatialPress(
+                          child: IconButton(
+                            tooltip: l.newChat,
+                            onPressed: () =>
+                                context.go('/rooms/newprivatechat'),
+                            icon: SpatialGlyph(
+                              SpatialSymbol.edit,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(l.messages, style: SpatialTokens.heading),
+                    ),
+                  ],
                 ),
-                label: const Text('AURA'),
-              ),
-              const Spacer(),
-              ClientChooserButton(controller),
-              IconButton(
-                tooltip: l.newChat,
-                onPressed: () => context.go('/rooms/newprivatechat'),
-                icon: Icon(Icons.edit_square, color: theme.colorScheme.primary),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Text(l.messages, style: SpatialTokens.heading),
-          ),
-        ],
+        ),
         StreamBuilder(
           key: const ValueKey('chat-search'),
           stream: client.onSyncStatus.stream,
@@ -88,6 +112,16 @@ class ChatListHeader extends StatelessWidget {
                     ? SpatialTokens.panel
                     : theme.colorScheme.surface,
                 isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                prefixIconConstraints: BoxConstraints(
+                  minWidth: 42,
+                  maxWidth: searching ? 48 : 42,
+                  minHeight: 44,
+                  maxHeight: searching ? 48 : 44,
+                ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
                     color: theme.brightness == Brightness.light
@@ -97,7 +131,9 @@ class ChatListHeader extends StatelessWidget {
                   borderRadius: BorderRadius.circular(18),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: theme.colorScheme.primary),
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.primary.withAlpha(110),
+                  ),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 hintText: hide ? l.search : status.calcLocalizedString(context),
@@ -110,7 +146,12 @@ class ChatListHeader extends StatelessWidget {
                     ? controller.isSearchMode
                           ? IconButton(
                               tooltip: L10n.of(context).cancel,
-                              icon: const Icon(Icons.close_outlined),
+                              icon: const SpatialArrival(
+                                distance: 0,
+                                fadeFrom: 0,
+                                duration: SpatialMotion.micro,
+                                child: Icon(Icons.close_outlined),
+                              ),
                               onPressed: controller.cancelSearch,
                               color: theme.colorScheme.onPrimaryContainer,
                             )
@@ -120,9 +161,9 @@ class ChatListHeader extends StatelessWidget {
                           ? IconButton(
                               tooltip: L10n.of(context).search,
                               onPressed: controller.startSearch,
-                              icon: Icon(
-                                Icons.search_outlined,
-                                color: theme.colorScheme.onPrimaryContainer,
+                              icon: SpatialGlyph(
+                                SpatialSymbol.search,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             )
                           : IconButton(
@@ -231,27 +272,45 @@ class _Filter extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: Container(
-          alignment: Alignment.center,
-          margin: const EdgeInsets.symmetric(vertical: 6),
-          padding: EdgeInsets.symmetric(
-            horizontal: MediaQuery.sizeOf(context).width <= 360 ? 6 : 10,
-          ),
-          constraints: const BoxConstraints(minHeight: 36, minWidth: 48),
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            color: selected ? theme.colorScheme.surface.withAlpha(180) : null,
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
+      child: SpatialPress(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: AnimatedContainer(
+            duration: SpatialMotion.time(context, SpatialMotion.selection),
+            curve: SpatialMotion.change,
+            alignment: Alignment.center,
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: MediaQuery.sizeOf(context).width <= 360 ? 6 : 10,
+            ),
+            constraints: const BoxConstraints(minHeight: 36, minWidth: 48),
+            decoration: BoxDecoration(
+              borderRadius: radius,
               color: selected
-                  ? theme.colorScheme.onSurface
-                  : theme.colorScheme.onSurfaceVariant,
+                  ? (theme.brightness == Brightness.light
+                        ? const Color(0x99FFFFFF)
+                        : theme.colorScheme.surface)
+                  : Colors.transparent,
+              boxShadow: selected
+                  ? const [
+                      BoxShadow(
+                        color: Color(0x10243C54),
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
+                      ),
+                    ]
+                  : const [],
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),

@@ -20,6 +20,8 @@ import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:fluffychat/widgets/pulsating_widget.dart';
+import 'package:fluffychat/widgets/spatial/spatial_glyph.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -123,7 +125,20 @@ class ChatView extends StatelessWidget {
                         )
                       : FluffyThemes.isColumnMode(context)
                       ? null
-                      : const Center(child: BackButton()),
+                      : Center(
+                          child: SpatialPress(
+                            child: IconButton(
+                              tooltip: MaterialLocalizations.of(
+                                context,
+                              ).backButtonTooltip,
+                              onPressed: () => Navigator.maybePop(context),
+                              icon: SpatialGlyph(
+                                SpatialSymbol.back,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ),
                   titleSpacing: FluffyThemes.isColumnMode(context) ? 24 : 0,
                   title: ChatAppBarTitle(controller),
                   actions: [
@@ -157,6 +172,7 @@ class ChatView extends StatelessWidget {
                         ),
                       if (controller.selectedEvents.length == 1)
                         PopupMenuButton<_EventContextAction>(
+                          popUpAnimationStyle: SpatialMotion.menu(context),
                           useRootNavigator: true,
                           onSelected: (action) {
                             switch (action) {
@@ -257,9 +273,15 @@ class ChatView extends StatelessWidget {
                         )
                       else if (controller.room.hasPermissionForMatrixRtcCall &&
                           controller.supportLiveKitCalls)
-                        IconButton(
-                          icon: Icon(Icons.call_outlined),
-                          onPressed: controller.startOrJoinVideoCall,
+                        SpatialPress(
+                          child: IconButton(
+                            tooltip: L10n.of(context).spatialCalls,
+                            icon: SpatialGlyph(
+                              SpatialSymbol.calls,
+                              color: theme.colorScheme.primary,
+                            ),
+                            onPressed: controller.startOrJoinVideoCall,
+                          ),
                         ),
                       ChatSettingsPopupMenu(controller.room, true),
                     ],

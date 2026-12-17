@@ -40,6 +40,7 @@ import 'package:fluffychat/widgets/log_view.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/share_scaffold_dialog.dart';
 import 'package:fluffychat/widgets/spatial/spatial_frame.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -124,19 +125,25 @@ abstract class AppRoutes {
       pageBuilder: (context, state, child) => noTransitionPageBuilder(
         context,
         state,
-        FluffyThemes.isColumnMode(context) &&
-                state.fullPath?.startsWith('/rooms/settings') == false
-            ? TwoColumnLayout(
-                mainView: ChatList(
-                  tab: SpatialTab.fromUri(state.uri),
-                  activeChat: state.pathParameters['roomid'],
-                  activeSpace: state.uri.queryParameters['spaceId'],
-                  displayNavigationRail:
-                      state.path?.startsWith('/rooms/settings') != true,
-                ),
-                sideView: child,
-              )
-            : child,
+        SpatialTabHost(
+          tab: state.uri.path.startsWith('/rooms/settings')
+              ? SpatialTab.settings
+              : SpatialTab.fromUri(state.uri),
+          child:
+              FluffyThemes.isColumnMode(context) &&
+                  state.fullPath?.startsWith('/rooms/settings') == false
+              ? TwoColumnLayout(
+                  mainView: ChatList(
+                    tab: SpatialTab.fromUri(state.uri),
+                    activeChat: state.pathParameters['roomid'],
+                    activeSpace: state.uri.queryParameters['spaceId'],
+                    displayNavigationRail:
+                        state.path?.startsWith('/rooms/settings') != true,
+                  ),
+                  sideView: child,
+                )
+              : child,
+        ),
       ),
       routes: [
         GoRoute(
@@ -211,7 +218,7 @@ abstract class AppRoutes {
               redirect: loggedOutRedirect,
             ),
             ShellRoute(
-              pageBuilder: (context, state, child) => defaultPageBuilder(
+              pageBuilder: (context, state, child) => noTransitionPageBuilder(
                 context,
                 state,
                 FluffyThemes.isColumnMode(context)
@@ -523,6 +530,17 @@ abstract class AppRoutes {
       final matrix = Matrix.of(context);
       final client = matrix.getClientByName(clientName);
       if (client != null) matrix.setActiveClient(client);
+    }
+    if (!FluffyThemes.isColumnMode(context) &&
+        (child is ChatPage || state.uri.path.startsWith('/rooms/settings/')) &&
+        child is! ChatList &&
+        child is! Settings) {
+      return SpatialPage(
+        reducedMotion: SpatialMotion.reduced(context),
+        key: state.pageKey,
+        restorationId: state.pageKey.value,
+        child: child,
+      );
     }
     return FluffyThemes.isColumnMode(context)
         ? noTransitionPageBuilder(context, state, child)

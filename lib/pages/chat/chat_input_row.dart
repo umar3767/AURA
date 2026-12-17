@@ -13,6 +13,8 @@ import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/hover_builder.dart';
 import 'package:fluffychat/widgets/matrix.dart';
+import 'package:fluffychat/widgets/spatial/spatial_glyph.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -60,6 +62,17 @@ class ChatInputRow extends StatelessWidget {
             onSend: controller.onVoiceMessageSend,
           );
         }
+        final voice =
+            PlatformInfos.platformCanRecord &&
+            controller.sendController.text.isEmpty &&
+            controller.editEvent == null;
+        final actionStyle = IconButton.styleFrom(
+          fixedSize: const Size.square(40),
+          minimumSize: const Size.square(40),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          backgroundColor: theme.bubbleColor,
+          foregroundColor: theme.onBubbleColor,
+        );
         return Row(
           crossAxisAlignment: .end,
           mainAxisAlignment: .spaceBetween,
@@ -134,8 +147,11 @@ class ChatInputRow extends StatelessWidget {
               : <Widget>[
                   const SizedBox(width: 8),
                   AnimatedContainer(
-                    duration: FluffyThemes.animationDuration,
-                    curve: FluffyThemes.animationCurve,
+                    duration: SpatialMotion.time(
+                      context,
+                      SpatialMotion.content,
+                    ),
+                    curve: SpatialMotion.arrive,
                     width: textMessageOnly ? 0 : 48,
                     height: height,
                     alignment: Alignment.center,
@@ -143,7 +159,8 @@ class ChatInputRow extends StatelessWidget {
                     clipBehavior: Clip.hardEdge,
                     child: PopupMenuButton<AddPopupMenuActions>(
                       useRootNavigator: true,
-                      icon: const Icon(Icons.add),
+                      popUpAnimationStyle: SpatialMotion.menu(context),
+                      icon: const SpatialGlyph(SpatialSymbol.plus),
                       iconColor: theme.colorScheme.onPrimaryContainer,
                       onSelected: controller.onAddPopupMenuButtonSelected,
                       itemBuilder: (BuildContext context) => [
@@ -280,7 +297,7 @@ class ChatInputRow extends StatelessWidget {
                     ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2.0),
+                      padding: const EdgeInsets.symmetric(vertical: 6),
                       child: InputBar(
                         room: controller.room,
                         minLines: 1,
@@ -302,11 +319,10 @@ class ChatInputRow extends StatelessWidget {
                         focusNode: controller.inputFocus,
                         controller: controller.sendController,
                         decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.only(
-                            left: 6.0,
-                            right: 6.0,
-                            bottom: 6.0,
-                            top: 3.0,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
                           ),
                           counter: const SizedBox.shrink(),
                           hintText: controller.room.encrypted
@@ -347,55 +363,57 @@ class ChatInputRow extends StatelessWidget {
                     height: height,
                     width: height,
                     alignment: Alignment.center,
-                    child:
-                        PlatformInfos.platformCanRecord &&
-                            !controller.sendController.text.isNotEmpty &&
-                            controller.editEvent == null
-                        ? HoverBuilder(
-                            builder: (context, hovered) => IconButton(
-                              tooltip: L10n.of(context).voiceMessage,
-                              onPressed: hovered
-                                  ? () => recordingViewModel.startRecording(
-                                      controller.room,
-                                    )
-                                  : () => ScaffoldMessenger.of(context)
-                                        .showSnackBar(
-                                          SnackBar(
-                                            margin: EdgeInsets.only(
-                                              bottom: height + 16,
-                                              left: 16,
-                                              right: 16,
-                                              top: 16,
+                    child: SpatialPress(
+                      child: SpatialArrival(
+                        enter: false,
+                        identity: voice,
+                        fadeFrom: .35,
+                        distance: 0,
+                        duration: SpatialMotion.micro,
+                        child: voice
+                            ? HoverBuilder(
+                                builder: (context, hovered) => IconButton(
+                                  tooltip: L10n.of(context).voiceMessage,
+                                  onPressed: hovered
+                                      ? () => recordingViewModel.startRecording(
+                                          controller.room,
+                                        )
+                                      : () => ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                              SnackBar(
+                                                margin: EdgeInsets.only(
+                                                  bottom: height + 16,
+                                                  left: 16,
+                                                  right: 16,
+                                                  top: 16,
+                                                ),
+                                                showCloseIcon: true,
+                                                content: Text(
+                                                  L10n.of(
+                                                    context,
+                                                  ).longPressToRecordVoiceMessage,
+                                                ),
+                                              ),
                                             ),
-                                            showCloseIcon: true,
-                                            content: Text(
-                                              L10n.of(
-                                                context,
-                                              ).longPressToRecordVoiceMessage,
-                                            ),
-                                          ),
-                                        ),
-                              onLongPress: () => recordingViewModel
-                                  .startRecording(controller.room),
-                              style: IconButton.styleFrom(
-                                backgroundColor: theme.bubbleColor,
-                                foregroundColor: theme.onBubbleColor,
+                                  onLongPress: () => recordingViewModel
+                                      .startRecording(controller.room),
+                                  style: actionStyle,
+                                  icon: Icon(
+                                    hovered
+                                        ? Icons.mic
+                                        : Icons.mic_none_outlined,
+                                  ),
+                                ),
+                              )
+                            : IconButton(
+                                key: Key('send_button'),
+                                tooltip: L10n.of(context).send,
+                                onPressed: controller.send,
+                                style: actionStyle,
+                                icon: const SpatialGlyph(SpatialSymbol.send),
                               ),
-                              icon: Icon(
-                                hovered ? Icons.mic : Icons.mic_none_outlined,
-                              ),
-                            ),
-                          )
-                        : IconButton(
-                            key: Key('send_button'),
-                            tooltip: L10n.of(context).send,
-                            onPressed: controller.send,
-                            style: IconButton.styleFrom(
-                              backgroundColor: theme.bubbleColor,
-                              foregroundColor: theme.onBubbleColor,
-                            ),
-                            icon: const Icon(Icons.arrow_upward),
-                          ),
+                      ),
+                    ),
                   ),
                 ],
         );

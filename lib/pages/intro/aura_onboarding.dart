@@ -7,6 +7,7 @@ import 'package:fluffychat/pages/intro/aura_registration.dart';
 import 'package:fluffychat/widgets/aura_logo.dart';
 import 'package:fluffychat/widgets/layouts/login_scaffold.dart';
 import 'package:fluffychat/widgets/matrix.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -182,14 +183,27 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
                   child: ListView(
                     padding: const EdgeInsets.all(24),
                     children: [
-                      const Center(child: AuraLogo(size: 96, decorative: true)),
+                      const Center(
+                        child: SpatialArrival(
+                          distance: 4,
+                          fadeFrom: .75,
+                          duration: SpatialMotion.micro,
+                          child: AuraLogo(size: 96, decorative: true),
+                        ),
+                      ),
                       const SizedBox(height: 24),
-                      Text(
-                        _register
-                            ? tr('Создать аккаунт', 'Create account')
-                            : tr('Войти в AURA', 'Sign in to AURA'),
-                        style: Theme.of(context).textTheme.headlineSmall,
-                        textAlign: TextAlign.center,
+                      SpatialArrival(
+                        enter: false,
+                        identity: _register,
+                        distance: 4,
+                        fadeFrom: .45,
+                        child: Text(
+                          _register
+                              ? tr('Создать аккаунт', 'Create account')
+                              : tr('Войти в AURA', 'Sign in to AURA'),
+                          style: Theme.of(context).textTheme.headlineSmall,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                       const SizedBox(height: 24),
                       TextField(
@@ -233,20 +247,30 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
                           ),
                         ),
                       ),
-                      if (_register) ...[
-                        const SizedBox(height: 16),
-                        TextField(
-                          controller: _invite,
-                          enabled: !_busy,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _submit(),
-                          decoration: InputDecoration(
-                            labelText: tr('Код приглашения', 'Invitation code'),
-                          ),
-                        ),
-                      ],
+                      SpatialResize(
+                        alignment: Alignment.topCenter,
+                        child: _register
+                            ? Column(
+                                children: [
+                                  const SizedBox(height: 16),
+                                  TextField(
+                                    controller: _invite,
+                                    enabled: !_busy,
+                                    autocorrect: false,
+                                    enableSuggestions: false,
+                                    textInputAction: TextInputAction.done,
+                                    onSubmitted: (_) => _submit(),
+                                    decoration: InputDecoration(
+                                      labelText: tr(
+                                        'Код приглашения',
+                                        'Invitation code',
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
                       if (_error != null) ...[
                         const SizedBox(height: 12),
                         Text(
@@ -257,15 +281,25 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
                         ),
                       ],
                       const SizedBox(height: 24),
-                      ElevatedButton(
-                        onPressed: _busy ? null : _submit,
-                        child: _busy
-                            ? const CircularProgressIndicator.adaptive()
-                            : Text(
-                                _register
-                                    ? tr('Зарегистрироваться', 'Register')
-                                    : tr('Войти', 'Sign in'),
-                              ),
+                      SpatialPress(
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            textStyle: Theme.of(
+                              context,
+                            ).textTheme.labelLarge?.copyWith(fontSize: 16),
+                          ),
+                          onPressed: _busy ? null : _submit,
+                          child: _busy
+                              ? const SizedBox.square(
+                                  dimension: 22,
+                                  child: CircularProgressIndicator.adaptive(),
+                                )
+                              : Text(
+                                  _register
+                                      ? tr('Зарегистрироваться', 'Register')
+                                      : tr('Войти', 'Sign in'),
+                                ),
+                        ),
                       ),
                       TextButton(
                         onPressed: _busy

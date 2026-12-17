@@ -16,8 +16,8 @@ import 'package:fluffychat/utils/string_color.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/member_actions_popup_menu_button.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:fluffychat/widgets/spatial/spatial_surface.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -379,7 +379,7 @@ class Message extends StatelessWidget {
                                       AppSettings.doubleTapToReact.value &&
                                           event.room.canSendDefaultMessages
                                       ? () {
-                                          HapticFeedback.lightImpact();
+                                          SpatialMotion.feedback(context);
                                           final emoji = AppSettings
                                               .doubleTapReaction
                                               .value;
@@ -418,18 +418,17 @@ class Message extends StatelessWidget {
                                   onLongPress: longPressSelect
                                       ? null
                                       : () {
-                                          HapticFeedback.heavyImpact();
+                                          SpatialMotion.feedback(context);
                                           onSelect(event);
                                         },
-                                  child: _AnimateIn(
+                                  child: SpatialArrival(
                                     key: ValueKey(
                                       event.transactionId ?? event.eventId,
                                     ),
-                                    animateIn:
-                                        animateIn &&
-                                        !MediaQuery.disableAnimationsOf(
-                                          context,
-                                        ),
+                                    enter: animateIn,
+                                    distance: 8,
+                                    fadeFrom: 0,
+                                    duration: SpatialMotion.message,
                                     child: Container(
                                       decoration: BoxDecoration(
                                         color: noBubble
@@ -580,9 +579,7 @@ class Message extends StatelessWidget {
                                 ),
                               ),
 
-                              AnimatedSize(
-                                duration: FluffyThemes.animationDuration,
-                                curve: FluffyThemes.animationCurve,
+                              SpatialResize(
                                 alignment: Alignment.bottomCenter,
                                 child: !hasReactions
                                     ? const SizedBox.shrink()
@@ -682,9 +679,7 @@ class Message extends StatelessWidget {
                                 alignment: ownMessage
                                     ? Alignment.bottomRight
                                     : Alignment.bottomLeft,
-                                child: AnimatedSize(
-                                  duration: FluffyThemes.animationDuration,
-                                  curve: FluffyThemes.animationCurve,
+                                child: SpatialResize(
                                   child: showReactionPicker
                                       ? Padding(
                                           padding: const EdgeInsets.all(4.0),
@@ -886,9 +881,7 @@ class Message extends StatelessWidget {
                   ],
                 ),
                 if (enterThread != null)
-                  AnimatedSize(
-                    duration: FluffyThemes.animationDuration,
-                    curve: FluffyThemes.animationCurve,
+                  SpatialResize(
                     alignment: Alignment.bottomCenter,
                     child: threadChildren.isEmpty
                         ? const SizedBox.shrink()
@@ -963,38 +956,6 @@ class Message extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _AnimateIn extends StatefulWidget {
-  final bool animateIn;
-  final Widget child;
-  const _AnimateIn({required this.animateIn, required this.child, super.key});
-
-  @override
-  State<_AnimateIn> createState() => __AnimateInState();
-}
-
-class __AnimateInState extends State<_AnimateIn> {
-  bool _animationFinished = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!widget.animateIn) return widget.child;
-    if (!_animationFinished) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() {
-          _animationFinished = true;
-        });
-      });
-    }
-
-    return AnimatedSize(
-      duration: FluffyThemes.animationDuration,
-      curve: FluffyThemes.animationCurve,
-      child: _animationFinished ? widget.child : const SizedBox.shrink(),
     );
   }
 }

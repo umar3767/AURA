@@ -13,6 +13,8 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/widgets/matrix.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
+import 'package:fluffychat/widgets/thumbnail_store.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -36,7 +38,7 @@ class MxcImage extends StatefulWidget {
   final BorderRadius borderRadius;
 
   static void clearCache(String cacheName) =>
-      _MxcImageState._imageDataCaches.remove(cacheName);
+      _MxcImageState._cache.clear(cacheName);
 
   const MxcImage({
     this.uri,
@@ -63,26 +65,34 @@ class MxcImage extends StatefulWidget {
 }
 
 class _MxcImageState extends State<MxcImage> {
-  static final Map<String?, Map<String, Uint8List>> _imageDataCaches = {};
-  Map<String, Uint8List> get _imageDataCache =>
-      _imageDataCaches[widget.cacheName ?? ''] ??= {};
+  static final _cache = ThumbnailStore();
+  Uint8List? _imageData;
+  Uint8List? _lottie;
+  int _request = 0;
+  bool _cacheHit = false;
 
-  Uint8List? _imageDataNoCache;
-
-  Uint8List? get _imageData => widget.cacheKey == null
-      ? _imageDataNoCache
-      : _imageDataCache[widget.cacheKey];
-
-  set _imageData(Uint8List? data) {
-    if (data == null) return;
-    final cacheKey = widget.cacheKey;
-    cacheKey == null
-        ? _imageDataNoCache = data
-        : _imageDataCache[cacheKey] = data;
+  void _resolve() {
+    final request = ++_request;
+    final key = widget.cacheKey;
+    _imageData = key == null ? null : _cache.read(widget.cacheName, key);
+    _cacheHit = _imageData != null;
+    _lottie = _imageData == null ? null : _ungzipLottie(_imageData!);
+    if (_imageData == null && (widget.uri != null || widget.event != null)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tryLoad(request));
+    }
   }
 
-  Future<void> _load() async {
-    if (!mounted) return;
+  void _display(Uint8List data) {
+    final key = widget.cacheKey;
+    if (key != null) _cache.put(widget.cacheName, key, data);
+    setState(() {
+      _imageData = data;
+      _lottie = _ungzipLottie(data);
+    });
+  }
+
+  Future<void> _load(int request) async {
+    if (!mounted || request != _request) return;
     final client =
         widget.client ?? widget.event?.room.client ?? Matrix.of(context).client;
     if (!client.isLogged()) return;
@@ -105,10 +115,8 @@ class _MxcImageState extends State<MxcImage> {
         isThumbnail: widget.isThumbnail,
         animated: widget.animated,
       );
-      if (!mounted) return;
-      setState(() {
-        _imageData = remoteData;
-      });
+      if (!mounted || request != _request) return;
+      _display(remoteData);
     }
 
     if (event != null) {
@@ -124,25 +132,23 @@ class _MxcImageState extends State<MxcImage> {
         getThumbnail: useThumbnail,
       );
       if (data.detectFileType is MatrixImageFile) {
-        if (!mounted) return;
-        setState(() {
-          _imageData = data.bytes;
-        });
+        if (!mounted || request != _request) return;
+        _display(data.bytes);
         return;
       }
     }
   }
 
-  Future<void> _tryLoad() async {
+  Future<void> _tryLoad(int request) async {
     if (_imageData != null) {
       return;
     }
     try {
-      await _load();
+      await _load(request);
     } on IOException catch (_) {
       if (!mounted) return;
       await Future.delayed(widget.retryDuration);
-      _tryLoad();
+      if (mounted && request == _request) _tryLoad(request);
     } on MatrixException catch (e) {
       Logs().d('Unable to load image', e);
     }
@@ -151,14 +157,50 @@ class _MxcImageState extends State<MxcImage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _tryLoad());
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(MxcImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cacheKey != widget.cacheKey ||
+        oldWidget.cacheName != widget.cacheName ||
+        oldWidget.uri != widget.uri ||
+        oldWidget.client != widget.client ||
+        oldWidget.isThumbnail != widget.isThumbnail ||
+        (widget.cacheKey == null &&
+            oldWidget.event?.eventId != widget.event?.eventId)) {
+      _resolve();
+    }
+  }
+
+  ImageProvider _provider(BuildContext context, Uint8List data) {
+    final original = MemoryImage(data);
+    final w = widget.width;
+    final h = widget.height;
+    if (!widget.isThumbnail ||
+        w == null ||
+        h == null ||
+        !w.isFinite ||
+        !h.isFinite ||
+        w <= 0 ||
+        h <= 0) {
+      return original;
+    }
+    final scale = MediaQuery.devicePixelRatioOf(context);
+    return ResizeImage(
+      original,
+      width: (w * scale).ceil(),
+      height: (h * scale).ceil(),
+      policy: ResizeImagePolicy.fit,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final data = _imageData;
     final hasData = data != null && data.isNotEmpty;
-    final ungzippedLottieData = data == null ? null : _ungzipLottie(data);
+    final ungzippedLottieData = _lottie;
 
     Widget errorFallback(
       BuildContext context,
@@ -189,13 +231,14 @@ class _MxcImageState extends State<MxcImage> {
         : (ungzippedLottieData != null
               ? Lottie.memory(
                   ungzippedLottieData,
+                  animate: !SpatialMotion.reduced(context),
                   width: widget.width,
                   height: widget.height,
                   fit: widget.fit,
                   errorBuilder: errorFallback,
                 )
-              : Image.memory(
-                  data,
+              : Image(
+                  image: _provider(context, data),
                   width: widget.width,
                   height: widget.height,
                   fit: widget.fit,
@@ -205,20 +248,18 @@ class _MxcImageState extends State<MxcImage> {
                   errorBuilder: errorFallback,
                 ));
 
-    return AnimatedCrossFade(
-      duration: FluffyThemes.animationDuration,
-      firstChild: ClipRRect(
-        borderRadius: widget.borderRadius,
-        child: imageChild,
-      ),
-      secondChild: _MxcImagePlaceholder(
-        width: widget.width,
-        height: widget.height,
-        placeholder: widget.placeholder,
-      ),
-      crossFadeState: hasData
-          ? CrossFadeState.showFirst
-          : CrossFadeState.showSecond,
+    final clipped = ClipRRect(
+      borderRadius: widget.borderRadius,
+      child: imageChild,
+    );
+    if (!hasData || SpatialMotion.reduced(context) || _cacheHit) return clipped;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(_request),
+      tween: Tween(begin: 0, end: 1),
+      duration: widget.animationDuration,
+      curve: widget.animationCurve,
+      child: clipped,
+      builder: (_, value, child) => Opacity(opacity: value, child: child),
     );
   }
 }

@@ -43,7 +43,10 @@ class ChatEventList extends StatelessWidget {
     // ListView's findChildIndexCallback
     final thisEventsKeyMap = <String, int>{};
     for (var i = 0; i < events.length; i++) {
-      thisEventsKeyMap[events[i].eventId] = i;
+      final event = events[i];
+      thisEventsKeyMap[event.eventId] = i;
+      final transaction = event.transactionId;
+      if (transaction != null) thisEventsKeyMap[transaction] = i;
     }
 
     // Without the split event in the list (e.g. in a thread) there is no split:

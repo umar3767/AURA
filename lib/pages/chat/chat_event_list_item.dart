@@ -37,8 +37,7 @@ class ChatEventListItem extends StatelessWidget {
 
     // The message at this index:
     final event = events[i];
-    final animateIn =
-        (event.transactionId ?? event.eventId) == controller.animateInEventId;
+    final animateIn = controller.entrances.take(event.transactionId);
 
     final nextEvent = i + 1 < events.length ? events[i + 1] : null;
     final previousEvent = i > 0 ? events[i - 1] : null;

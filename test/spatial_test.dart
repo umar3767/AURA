@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/pages/chat_list/chat_list_header.dart';
+import 'package:fluffychat/pages/settings_style/settings_style.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/spatial/spatial_frame.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,20 +50,29 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     }
-    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     await tester.pump();
     expect(tester.takeException(), isNull);
     tester.platformDispatcher.clearTextScaleFactorTestValue();
     tester.view.physicalSize = const Size(390, 844);
     await tester.pump();
+    final tabRect = tester.getRect(
+      find.byKey(const ValueKey(SpatialTab.chats)),
+    );
+    expect(tabRect.height, greaterThanOrEqualTo(48));
+    expect(tabRect.left, closeTo(19, 1));
+    expect(tester.getSize(find.byType(TextField).first).height, closeTo(44, 2));
     for (final tab in [
       SpatialTab.calls,
       SpatialTab.contacts,
       SpatialTab.settings,
       SpatialTab.chats,
     ]) {
-      await tester.tap(find.byIcon(tab.icon).last);
+      await tester.tap(find.byKey(ValueKey(tab)).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       // Let pending SQLite operations in the fake Matrix client finish.
@@ -77,18 +87,47 @@ void main() {
         tab,
       );
       expect(tester.takeException(), isNull);
+      if (tab == SpatialTab.settings) {
+        await tester.tap(find.byIcon(Icons.format_paint_outlined));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 95));
+        expect(find.byType(SettingsStyle), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+        expect(find.byType(SettingsStyle), findsNothing);
+        expect(find.byIcon(Icons.format_paint_outlined), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
     }
+    // Interrupt two transitions before the selection settles.
+    for (final tab in [
+      SpatialTab.contacts,
+      SpatialTab.settings,
+      SpatialTab.chats,
+    ]) {
+      await tester.tap(find.byKey(ValueKey(tab)).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      tester.widget<SpatialFrame>(find.byType(SpatialFrame).last).tab,
+      SpatialTab.chats,
+    );
+    expect(tester.takeException(), isNull);
     await tester.enterText(find.byType(TextField).first, 'room');
     tester.view.viewInsets = const FakeViewPadding(bottom: 310);
     await tester.pump();
-    expect(find.byIcon(SpatialTab.contacts.icon), findsNothing);
+    expect(find.byKey(const ValueKey(SpatialTab.contacts)), findsNothing);
     expect(find.text('room'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
     tester.view.resetViewInsets();
     await tester.pump();
     expect(find.text('room'), findsNothing);
-    expect(find.byIcon(SpatialTab.contacts.icon), findsWidgets);
+    expect(find.byKey(const ValueKey(SpatialTab.contacts)), findsWidgets);
     await tester.tap(find.byType(ListTile).at(1));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -114,6 +153,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     final send = find.byKey(const Key('send_button'));
     expect(send, findsOneWidget);
+    expect(tester.getSize(send).shortestSide, greaterThanOrEqualTo(48));
+    expect(tester.widget<TextField>(input).controller?.text, draft);
     expect(tester.getBottomRight(send).dy, lessThanOrEqualTo(360));
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     await tester.pump(const Duration(milliseconds: 500));
@@ -127,6 +168,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(ChatListHeader), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+    // Drain real SQLite work before advancing the test clock past its lock timer.
+    await tester.runAsync(() async {
+      await client.database.getAccountData();
+    });
     await tester.pump(const Duration(seconds: 11));
   });
 }

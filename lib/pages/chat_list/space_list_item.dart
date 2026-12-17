@@ -11,7 +11,7 @@ import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart
 import 'package:fluffychat/utils/string_color.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/hover_builder.dart';
-import 'package:flutter/services.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -69,7 +69,7 @@ class SpaceListItem extends StatelessWidget {
             onLongPressStart: onLongPress == null
                 ? null
                 : (details) {
-                    HapticFeedback.heavyImpact();
+                    SpatialMotion.feedback(context);
                     onLongPress?.call(context, details.globalPosition);
                   },
             onSecondaryTapDown: onLongPress == null

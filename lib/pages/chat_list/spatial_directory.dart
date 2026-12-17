@@ -41,6 +41,8 @@ class SpatialDirectory extends StatelessWidget {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final seen = <String>{};
+                final locals = MatrixLocals(L10n.of(context));
+                final sortNames = <Room, String>{};
                 final entries = <_Entry>[
                   for (final room in client.rooms)
                     if (room.membership == Membership.join &&
@@ -49,14 +51,11 @@ class SpatialDirectory extends StatelessWidget {
                         seen.add(room.directChatMatrixID!))
                       (room: room, time: null),
                 ];
-                final locals = MatrixLocals(L10n.of(context));
+                String sortName(Room room) => sortNames[room] ??= room
+                    .getLocalizedDisplayname(locals)
+                    .toLowerCase();
                 entries.sort(
-                  (a, b) => a.room
-                      .getLocalizedDisplayname(locals)
-                      .toLowerCase()
-                      .compareTo(
-                        b.room.getLocalizedDisplayname(locals).toLowerCase(),
-                      ),
+                  (a, b) => sortName(a.room).compareTo(sortName(b.room)),
                 );
                 return _Entries(entries, contacts: true);
               },
@@ -169,6 +168,11 @@ class _Entries extends StatelessWidget {
         final room = entry.room;
         final title = room.getLocalizedDisplayname(MatrixLocals(l));
         return ListTile(
+          shape: BorderDirectional(
+            bottom: BorderSide(
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(21),
+            ),
+          ),
           contentPadding: EdgeInsets.symmetric(horizontal: narrow ? 10 : 14),
           minTileHeight: SpatialTokens.rowHeight,
           horizontalTitleGap: 12,

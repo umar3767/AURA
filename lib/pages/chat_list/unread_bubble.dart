@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:fluffychat/widgets/spatial/spatial_surface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -23,8 +23,8 @@ class UnreadBubble extends StatelessWidget {
               : 14.0
         : 0.0;
     return AnimatedContainer(
-      duration: FluffyThemes.animationDuration,
-      curve: FluffyThemes.animationCurve,
+      duration: SpatialMotion.time(context, SpatialMotion.content),
+      curve: SpatialMotion.arrive,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 7),
       constraints: BoxConstraints(

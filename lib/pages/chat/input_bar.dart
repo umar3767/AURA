@@ -399,9 +399,14 @@ class InputBar extends StatelessWidget {
       optionsBuilder: getSuggestions,
       fieldViewBuilder: (context, controller, focusNode, _) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(AppSettings.fontSizeFactor.value),
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(16) /
+                16 *
+                AppSettings.fontSizeFactor.value,
+          ),
         ),
         child: TextField(
+          style: const TextStyle(fontSize: 16, height: 1.35, letterSpacing: 0),
           controller: controller,
           focusNode: focusNode,
           readOnly: readOnly,

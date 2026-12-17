@@ -11,6 +11,8 @@ import 'package:matrix/encryption/utils/key_verification.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import 'set_up_vodozemac.dart';
 
@@ -18,7 +20,24 @@ import 'set_up_vodozemac.dart';
 const pickledOlmAccount =
     'huxcPifHlyiQsX7cZeMMITbka3hLeUT3ss6DLL6dV7knaD4wgAYK6gcWknkixnX8C5KMIyxzytxiNqAOhDFRE5NsET8hr2dQ8OvXX7M95eQ7/3dPi7FkPUIbvneTSGgJYNDxJdHsDJ8OBHZ3BoqUJFDbTzFfVJjEzN4G9XQwPDafZ2p5WyerOK8Twj/rvk5N+ERmkt1XgVLQl66we/BO1ugTeM3YpDHm5lTzFUitJGTIuuONsKG9mmzdAmVUJ9YIrSxwmOBdegbGA+LAl5acg5VOol3KxRgZUMJQRQ58zpBAs72oauHizv1QVoQ7uIUiCUeb9lym+TEjmApvhru/1CPHU90K5jHNZ57wb/4V9VsqBWuoNibzDWG35YTFLcx0o+1lrCIjm1QjuC0777G+L1HNw5wnppV3z/k0YujjuPS3wvOA30TjHg';
 
-class _FakeNotifications extends FlutterLocalNotificationsPlatform {}
+class _FakeNotifications extends FlutterLocalNotificationsPlatform {
+  @override
+  Future<NotificationAppLaunchDetails?>
+  getNotificationAppLaunchDetails() async => null;
+}
+
+// Disposing a chat releases the audio recorder's native wake lock.
+class _FakeWakelock extends WakelockPlusPlatformInterface {
+  bool _enabled = false;
+
+  @override
+  Future<void> toggle({required bool enable}) async {
+    _enabled = enable;
+  }
+
+  @override
+  Future<bool> get enabled async => _enabled;
+}
 
 Future<Client> prepareTestClient({
   bool loggedIn = false,
@@ -28,6 +47,7 @@ Future<Client> prepareTestClient({
   await setUpVodozemac();
   SharedPreferences.setMockInitialValues({});
   FlutterLocalNotificationsPlatform.instance = _FakeNotifications();
+  wakelockPlusPlatformInstance = _FakeWakelock();
   await AppSettings.init(loadWebConfigFile: false);
 
   homeserver ??= Uri.parse('https://fakeserver.notexisting');

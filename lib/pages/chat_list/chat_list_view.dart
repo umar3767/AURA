@@ -8,6 +8,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/chat_list/navigation_rail.dart';
 import 'package:fluffychat/widgets/spatial/spatial_frame.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:fluffychat/widgets/spatial/spatial_surface.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,9 +47,7 @@ class ChatListView extends StatelessWidget {
         children: [
           Material(
             color: Theme.of(context).colorScheme.surface,
-            child: AnimatedSize(
-              duration: FluffyThemes.animationDuration,
-              curve: FluffyThemes.animationCurve,
+            child: SpatialResize(
               child:
                   (FluffyThemes.isColumnMode(context) ||
                       AppSettings.displayNavigationRail.value)

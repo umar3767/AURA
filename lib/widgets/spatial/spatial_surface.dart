@@ -9,9 +9,9 @@ abstract final class SpatialTokens {
   static const outgoing = Color(0xFF315F9D);
   static const unread = Color(0xFF3267AD);
   static const header = Color(0x70FFFFFF);
-  static const panel = Color(0x66FFFFFF);
+  static const panel = Color(0x65FFFFFF);
   static const navigation = Color(0x91FFFFFF);
-  static const composer = Color(0xA1FFFFFF);
+  static const composer = Color(0xA0FFFFFF);
   static const incoming = Color(0xC9FFFFFF);
   static const thread = Color(0x28FFFFFF);
   static const settings = Color(0x45FFFFFF);
@@ -57,7 +57,7 @@ class SpatialBackground extends StatelessWidget {
           gradient: RadialGradient(
             center: Alignment(.9, -.2),
             radius: .81,
-            transform: _Ellipse(Alignment(.9, -.2)),
+            transform: _Ellipse(Alignment(.9, -.2), .6 / .95),
             colors: [Color(0xFF91B7D4), Color(0x0091B7D4)],
           ),
         ),
@@ -79,13 +79,14 @@ class SpatialBackground extends StatelessWidget {
 
 // CSS radial ellipses scale independently along each axis.
 class _Ellipse extends GradientTransform {
-  const _Ellipse(this.center);
+  const _Ellipse(this.center, [this.aspect = 1]);
+  final double aspect;
   final Alignment center;
   @override
   Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
     final origin = center.withinRect(bounds);
     final x = bounds.width / bounds.shortestSide;
-    final y = bounds.height / bounds.shortestSide;
+    final y = aspect * bounds.height / bounds.shortestSide;
     return Matrix4.diagonal3Values(x, y, 1)
       ..setTranslationRaw(origin.dx * (1 - x), origin.dy * (1 - y), 0);
   }
@@ -97,7 +98,9 @@ class SpatialSurface extends StatelessWidget {
     this.radius = 28,
     this.tint = SpatialTokens.panel,
     this.sigma = 9,
-    this.blur = true,
+    // Under the glass there is only a smooth gradient. Avoid an offscreen
+    // backdrop pass by default. Live glass remains available for comparison.
+    this.blur = const bool.fromEnvironment('AURA_LIVE_GLASS'),
     this.padding = EdgeInsets.zero,
     super.key,
   });
@@ -113,9 +116,7 @@ class SpatialSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
     final theme = Theme.of(context);
-    final matte =
-        MediaQuery.highContrastOf(context) ||
-        MediaQuery.disableAnimationsOf(context);
+    final matte = MediaQuery.highContrastOf(context);
     final border = switch (tint) {
       SpatialTokens.navigation => 176,
       SpatialTokens.composer => 192,
@@ -154,7 +155,8 @@ class SpatialSurface extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: shape,
-        child: blur && !matte && !dark
+        child:
+            blur && !matte && !dark && !MediaQuery.disableAnimationsOf(context)
             ? BackdropFilter(
                 filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
                 child: surface,

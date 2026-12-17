@@ -15,10 +15,10 @@ import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/public_room_dialog.dart';
 import 'package:fluffychat/widgets/avatar.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
-import '../../config/themes.dart';
 import '../../widgets/adaptive_dialogs/user_dialog.dart';
 import '../../widgets/matrix.dart';
 import '../../widgets/spatial/spatial_frame.dart';
@@ -91,6 +91,7 @@ class ChatListViewBody extends StatelessWidget {
           tab: SpatialTab.chats,
           searching: controller.isSearchMode,
           header: ChatListHeader(controller: controller),
+          contentIdentity: (controller.activeFilter, controller.activeTag),
           body: CustomScrollView(
             key: PageStorageKey('rooms-${client.userID}'),
             controller: controller.scrollController,
@@ -120,8 +121,11 @@ class ChatListViewBody extends StatelessWidget {
                               userSearchResult.results.isEmpty
                           ? 0
                           : 106,
-                      duration: FluffyThemes.animationDuration,
-                      curve: FluffyThemes.animationCurve,
+                      duration: SpatialMotion.time(
+                        context,
+                        SpatialMotion.content,
+                      ),
+                      curve: SpatialMotion.arrive,
                       child: userSearchResult == null
                           ? null
                           : ListView.builder(
@@ -205,7 +209,7 @@ class ChatListViewBody extends StatelessWidget {
                   delegate: SliverChildBuilderDelegate(
                     (context, i) => DummyChatListItem(
                       opacity: (dummyChatCount - i) / dummyChatCount,
-                      animate: true,
+                      animate: !SpatialMotion.reduced(context),
                     ),
                     childCount: dummyChatCount,
                   ),
@@ -215,8 +219,11 @@ class ChatListViewBody extends StatelessWidget {
                   top: false,
                   sliver: SliverList.separated(
                     separatorBuilder: (context, i) => Divider(
-                      height: 1,
+                      height: 0,
                       thickness: 1,
+                      endIndent: MediaQuery.sizeOf(context).width <= 360
+                          ? 10
+                          : 14,
                       indent: MediaQuery.sizeOf(context).width <= 360 ? 68 : 78,
                       color: theme.colorScheme.onSurface.withAlpha(21),
                     ),
@@ -262,8 +269,8 @@ class PublicRoomsHorizontalList extends StatelessWidget {
       clipBehavior: Clip.hardEdge,
       decoration: const BoxDecoration(),
       height: publicRooms == null || publicRooms.isEmpty ? 0 : 106,
-      duration: FluffyThemes.animationDuration,
-      curve: FluffyThemes.animationCurve,
+      duration: SpatialMotion.time(context, SpatialMotion.content),
+      curve: SpatialMotion.arrive,
       child: publicRooms == null
           ? null
           : ListView.builder(

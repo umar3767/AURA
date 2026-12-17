@@ -10,6 +10,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/events/poll.dart';
 import 'package:fluffychat/pages/chat/events/video_player.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -91,6 +92,13 @@ class MessageContent extends StatelessWidget {
               timeline: timeline,
               textColor: textColor,
               onTap: () => showDialog(
+                animationStyle: SpatialMotion.reduced(context)
+                    ? AnimationStyle.noAnimation
+                    : const AnimationStyle(
+                        duration: SpatialMotion.push,
+                        reverseDuration: SpatialMotion.pop,
+                        curve: SpatialMotion.arrive,
+                      ),
                 context: context,
                 builder: (_) => ImageViewer(
                   event,

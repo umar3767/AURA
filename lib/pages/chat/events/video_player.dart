@@ -13,6 +13,7 @@ import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/blur_hash.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
+import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -72,6 +73,13 @@ class EventVideoPlayer extends StatelessWidget {
           child: InkWell(
             onTap: () => supportsVideoPlayer
                 ? showDialog(
+                    animationStyle: SpatialMotion.reduced(context)
+                        ? AnimationStyle.noAnimation
+                        : const AnimationStyle(
+                            duration: SpatialMotion.push,
+                            reverseDuration: SpatialMotion.pop,
+                            curve: SpatialMotion.arrive,
+                          ),
                     context: context,
                     builder: (_) => ImageViewer(
                       event,

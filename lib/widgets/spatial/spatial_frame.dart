@@ -4,16 +4,18 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'spatial_glyph.dart';
+import 'spatial_motion.dart';
 import 'spatial_surface.dart';
 
 enum SpatialTab {
-  chats(Icons.chat_bubble_outline),
-  calls(Icons.phone_outlined),
-  contacts(Icons.person_outline),
-  settings(Icons.settings_outlined);
+  chats(SpatialSymbol.chats),
+  calls(SpatialSymbol.calls),
+  contacts(SpatialSymbol.contacts),
+  settings(SpatialSymbol.settings);
 
-  const SpatialTab(this.icon);
-  final IconData icon;
+  const SpatialTab(this.symbol);
+  final SpatialSymbol symbol;
 
   String label(L10n l) => switch (this) {
     chats => l.chats,
@@ -35,6 +37,53 @@ enum SpatialTab {
   };
 }
 
+/// Own the selection above both the rooms and settings navigators. Neither
+/// the page content nor its semantics tree rebuilds on animation ticks.
+class SpatialTabHost extends StatefulWidget {
+  const SpatialTabHost({required this.tab, required this.child, super.key});
+  final SpatialTab tab;
+  final Widget child;
+  @override
+  State<SpatialTabHost> createState() => _SpatialTabHostState();
+}
+
+class _SpatialTabHostState extends State<SpatialTabHost>
+    with SingleTickerProviderStateMixin {
+  late final _position = AnimationController.unbounded(
+    vsync: this,
+    value: widget.tab.index.toDouble(),
+  );
+
+  @override
+  void didUpdateWidget(SpatialTabHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.tab != oldWidget.tab) {
+      _position.animateTo(
+        widget.tab.index.toDouble(),
+        duration: SpatialMotion.time(context, SpatialMotion.selection),
+        curve: SpatialMotion.change,
+      );
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (SpatialMotion.reduced(context)) {
+      _position.value = widget.tab.index.toDouble();
+    }
+  }
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class SpatialFrame extends StatelessWidget {
   const SpatialFrame({
     required this.tab,
@@ -42,6 +91,7 @@ class SpatialFrame extends StatelessWidget {
     this.header,
     this.action,
     this.searching = false,
+    this.contentIdentity,
     super.key,
   });
   final SpatialTab tab;
@@ -49,6 +99,7 @@ class SpatialFrame extends StatelessWidget {
   final Widget? header;
   final Widget? action;
   final bool searching;
+  final Object? contentIdentity;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -76,25 +127,31 @@ class SpatialFrame extends StatelessWidget {
                   radius: 26,
                   tint: SpatialTokens.header,
                   sigma: 10,
-                  child: SingleChildScrollView(
-                    primary: false,
-                    padding: const EdgeInsets.fromLTRB(17, 10, 17, 5),
-                    child:
-                        header ??
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: Text(
-                                  tab.label(L10n.of(context)),
-                                  style: SpatialTokens.heading,
+                  child: SpatialArrival(
+                    fadeFrom: .8,
+                    distance: 0,
+                    child: SingleChildScrollView(
+                      primary: false,
+                      padding: header == null
+                          ? const EdgeInsets.fromLTRB(18, 11, 18, 6)
+                          : const EdgeInsets.fromLTRB(18, 9, 18, 4),
+                      child:
+                          header ??
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: Text(
+                                    tab.label(L10n.of(context)),
+                                    style: SpatialTokens.heading,
+                                  ),
                                 ),
                               ),
-                            ),
-                            ?action,
-                          ],
-                        ),
+                              ?action,
+                            ],
+                          ),
+                    ),
                   ),
                 ),
               ),
@@ -103,8 +160,8 @@ class SpatialFrame extends StatelessWidget {
                   tint: tab == SpatialTab.settings
                       ? SpatialTokens.settings
                       : SpatialTokens.panel,
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: body,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: SpatialArrival(identity: contentIdentity, child: body),
                 ),
               ),
             ],
@@ -137,18 +194,73 @@ class SpatialNavigation extends StatelessWidget {
               radius: 30,
               tint: SpatialTokens.navigation,
               sigma: 11,
-              padding: const EdgeInsets.all(6),
-              child: Row(
-                spacing: 2,
-                children: [
-                  for (final item in SpatialTab.values)
-                    Expanded(child: _Destination(item, tab == item)),
-                ],
-              ),
+              padding: const EdgeInsets.all(7),
+              child: _TabStrip(tab),
             ),
           );
         },
       ),
+    );
+  }
+}
+
+class _TabStrip extends StatelessWidget {
+  const _TabStrip(this.tab);
+  final SpatialTab tab;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final position =
+        context.findAncestorStateOfType<_SpatialTabHostState>()?._position ??
+        AlwaysStoppedAnimation(tab.index.toDouble());
+    const gap = 2.0;
+    const items = SpatialTab.values;
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final stride = (bounds.maxWidth + gap) / items.length;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: position,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.brightness == Brightness.light
+                        ? Colors.white
+                        : theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x1534455B),
+                        offset: Offset(0, 3),
+                        blurRadius: 10,
+                      ),
+                    ],
+                  ),
+                ),
+                builder: (_, child) => Align(
+                  alignment: AlignmentDirectional(
+                    -1 + 2 * position.value / (items.length - 1),
+                    0,
+                  ),
+                  child: SizedBox(
+                    width: stride - gap,
+                    height: double.infinity,
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              spacing: gap,
+              children: [
+                for (final item in items)
+                  Expanded(child: _Destination(item, tab == item)),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -165,39 +277,49 @@ class _Destination extends StatelessWidget {
     final color = selected
         ? theme.colorScheme.primary
         : theme.colorScheme.onSurfaceVariant;
-    final radius = BorderRadius.circular(22);
+    void activate() {
+      if (selected) return;
+      SpatialMotion.feedback(context);
+      context.go(item.location);
+    }
+
     return Semantics(
+      key: ValueKey(item),
       selected: selected,
       button: true,
       label: label,
       excludeSemantics: true,
-      onTap: () => context.go(item.location),
-      child: Material(
-        color: selected
-            ? theme.colorScheme.brightness == Brightness.light
-                  ? Colors.white
-                  : theme.colorScheme.surface
-            : Colors.transparent,
-        borderRadius: radius,
-        elevation: selected ? 2 : 0,
-        shadowColor: const Color(0x3534455B),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: () => context.go(item.location),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 3,
-              children: [
-                Icon(item.icon, color: color, size: 24),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: color),
+      onTap: activate,
+      child: SpatialPress(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            enableFeedback: false,
+            borderRadius: BorderRadius.circular(22),
+            onTap: activate,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+              child: TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: color),
+                duration: SpatialMotion.time(context, SpatialMotion.selection),
+                builder: (_, value, _) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 3,
+                  children: [
+                    SpatialGlyph(item.symbol, color: value),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.18,
+                        color: value,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
