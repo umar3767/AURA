@@ -1,5 +1,0 @@
----
-name: aura-flutter-ui
-description: Implement and refine AURA Spatial native Flutter screens while preserving Matrix controllers, accessibility, performance and actual navigation.
----
-Follow docs/spatial/CODEX_TASK.md screen and protection requirements. Read only relevant source paths and existing controller actions; reuse working widgets and SDK data. Use centralized Spatial tokens, limited clipped glass layers and opaque fallback; no per-row blur or WebView. Preserve real messages, media, voice, calls, notifications, encryption, auth, settings, spaces, account chooser and accessibility. Match original HTML layout and typography, not just palette. Make actual four-tab navigation with real destinations, honest empty/loading/error states; do not invent call history or presence. Test narrow and larger layouts, text scaling, keyboard, scroll/back, dark theme behavior. Keep changes focused and format touched files. No server changes, new dependencies without justification, new signing key, demo data, dead actions or generic restyling. Update concise status and use aura-release-check before handoff.

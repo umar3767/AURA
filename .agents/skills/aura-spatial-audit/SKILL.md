@@ -1,5 +1,0 @@
----
-name: aura-spatial-audit
-description: Audit AURA Spatial draft code and screenshots against the approved HTML before changing design; identify and fix prior implementation defects.
----
-Read docs/spatial/CODEX_TASK.md (Gate 0 and visual requirements), AURA_Spatial.html and AURA_SPATIAL_MASTER_PLAN.md in docs/spatial. Use git diff against e47bfacd1432582f147b84f9095435c9b07290fc and inspect affected widgets, routes and controllers. Do not treat previous commits as correct. First check syntax, APIs, imports, localization, constructors, theme interactions, navigation and scroll constraints. Render prototype and actual Flutter screens at equal viewport/font scale if tools exist. Compare final CSS cascade, floating-panel hierarchy, contrast, geometry and real actions. Record a concise severity-ranked list with file/symbol, evidence, fix and verification in docs/spatial/IMPLEMENTATION_STATUS.md. Fix blockers and discrepancies, then continue implementation; do not merely write a review. Distinguish static inspection from actual screenshots and tests. No fake measurements or unapproved alternate styles.

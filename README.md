@@ -1,107 +1,73 @@
 <!--
 SPDX-FileCopyrightText: 2019-Present Christian Kußowski
 SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
-
 SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
-<img src="assets/logo/img/logo_standalone.png" alt="AURA" width="128">
+<div align="center">
 
-# AURA
+<img src="assets/logo/img/logo_standalone.png" width="112" alt="AURA logo">
 
-Based on the upstream project described below.
+# A U R A
 
-[FluffyChat](https://fluffychat.im) is an open source, nonprofit and cute [[matrix](https://matrix.org)] client written in [Flutter](https://flutter.dev). The goal of the app is to create an easy to use instant messenger which is open source and accessible for everyone.
+**Общение без лишнего шума.**
 
-### Links:
+Мессенджер на открытом протоколе Matrix с минималистичным интерфейсом Spatial.
 
-- 🌐 [[Weblate] Translate FluffyChat into your language](https://hosted.weblate.org/projects/fluffychat/)
-- 🌍 [[m] Join the community](https://matrix.to/#/#fluffy-space:matrix.org)
-- 📰 [[Mastodon] Get updates on social media](https://troet.cafe/@krille)
-- 💝 [[Liberapay] Support FluffyChat development](https://de.liberapay.com/KrilleChritzelius)
+[![Android](https://img.shields.io/badge/Android-ARM64-315F9D?style=flat-square)](https://github.com/umar3767/AURA/releases/latest)
+[![Version](https://img.shields.io/badge/Version-2.12.0%20%283586%29-526378?style=flat-square)](https://github.com/umar3767/AURA/releases/latest)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-526378?style=flat-square)](LICENSE)
 
-<a href='https://ko-fi.com/krille' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi5.png?v=3' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>
+### [Скачать AURA для Android](https://github.com/umar3767/AURA/releases/latest)
 
-### Screenshots:
+[Все сведения о сборке](docs/RELEASE.md) · [Конфиденциальность](PRIVACY.md) · [Исходный код](lib/)
 
-<img src="https://github.com/krille-chan/fluffychat-website/blob/main/public/img/screenshot_mobile.png?raw=true" height="300">
-<img src="https://github.com/krille-chan/fluffychat-website/blob/main/public/img/screenshot_desktop.png?raw=true" height="300">
+</div>
 
-# Features
+---
 
-- 📩 Send all kinds of messages, images and files
-- 🤙 Video calls with Matrix RTC
-- 🎙️ Voice messages
-- 📍 Location sharing
-- 🔔 Push notifications
-- 💬 Unlimited private and public group chats
-- 📣 Public channels with thousands of participants
-- 🛠️ Feature rich group moderation including all matrix features
-- 🔍 Discover and join public groups
-- 🎨 Material You design
-- 😄 Custom emotes and stickers
-- 🌌 Spaces
-- 🔐 End to end encryption
-- 🔒 Encrypted chat backup
-- 😀 Emoji verification & cross signing
-... and much more.
+## AURA
 
+Чистая типографика, мягкие полупрозрачные поверхности, спокойные цвета и естественные переходы. Интерфейс объединяет переписки, звонки, контакты и настройки, сохраняя привычные возможности Matrix.
 
-# Installation
+### Интерфейс
 
-Please visit the website for installation instructions:
+<p align="center">
+  <img src="docs/screenshots/activity.webp" alt="Статусы собеседника в светлой и тёмной темах" width="750">
+</p>
 
-- https://fluffychat.im
+<p align="center"><sub>Реальные снимки интерфейса Flutter с тестовыми данными: присутствие, последняя активность и набор текста.</sub></p>
 
-# Configuration and Mobile Device Management (MDM)
+## Возможности
 
-FluffyChat supports configuration via MDM on Android&iOS (since v2.10.0) and via a config.json file on web. You can see the populated configuration for MDM on Android in this file under `/android/app/src/main/res/xml/app_restrictions.xml`.
-An example configuration can be found in the `config.sample.json` file.
+| Общение | Интерфейс и приватность |
+| --- | --- |
+| Личные переписки и группы | Светлая и тёмная темы Spatial |
+| Фото, файлы и голосовые сообщения | Плавная навигация и микровзаимодействия |
+| Аудио- и видеозвонки при поддержке сервера | Нативные статусы Matrix и индикатор набора |
+| Уведомления при поддержке конфигурации | Сквозное шифрование поддерживаемых комнат |
+| Совместимость с Matrix | Поддержка уменьшенного движения |
 
-# How to build
+Функции звонков, уведомлений и присутствия зависят от клиента и выбранного сервера. Показ текста до отправки (Live Typing) и удалённый статус записи голосового пока отключены: безопасный способ передачи ещё не подтверждён. Обычный статус «печатает…» доступен.
 
-1. To build FluffyChat you need [Flutter](https://flutter.dev) and [Rust](https://www.rust-lang.org/tools/install)
+## Установка
 
-2. Clone the repo:
-```
-git clone https://github.com/krille-chan/fluffychat.git
-cd fluffychat
-```
-3. Debug on your platform with: `flutter run`
+1. Откройте [последний выпуск](https://github.com/umar3767/AURA/releases/latest) и скачайте `AURA.apk`.
+2. Установите APK на Android-устройство ARM64. При необходимости разрешите установку из выбранного источника.
+3. Войдите в существующий аккаунт Matrix или используйте доступную регистрацию AURA по приглашению.
 
-### Web
+Последний проверенный подписанный APK также доступен в [GitHub Actions](https://github.com/umar3767/AURA/actions/runs/50071883697/artifacts/17126311803) до 31 декабря 2026 года. Если предыдущая установленная сборка имеет ту же подпись, обновляйте её поверх существующей, не удаляя данные. Перед сменой устройства сохраните ключ восстановления.
 
-* Execute once before run or build:
-```bash
-./scripts/prepare-web.sh # To install Vodozemac
-```
+## Разработка
 
-* Optionally configure by serving a `config.json` at the same path as fluffychat.
-  An example can be found at `config.sample.json`. All values there are optional.
-  **Please only the values, you really need**. If you e.g. only want
-  to change the default homeserver, then only modify the `defaultHomeserver` key.
+AURA написана на Flutter и использует Matrix SDK. Исходники, тесты, ресурсы платформ, конфигурация и серверные файлы сохранены. Инструкции: [сборка и сопровождение](docs/DEVELOPMENT.md).
 
-## How to run integration tests
+## О проекте
 
-You need to have docker installed locally! Run the preparation script before every test run:
+AURA — независимая модификация [FluffyChat](https://github.com/krille-chan/fluffychat), распространяемая на условиях [AGPL-3.0-or-later](LICENSE). Благодарности Christian Kußowski, участникам FluffyChat, Fabiyamada, переводчикам, тестировщикам, MTRNord, Sorunome, Advocatux и Matrix Foundation. Авторские уведомления и лицензии сторонних компонентов сохранены. AURA не является официальным приложением Matrix или FluffyChat.
 
-```sh
-./scripts/prepare_integration_test.sh
-```
+<div align="center">
 
-Then run all tests with:
+**AURA** · Made for meaningful conversations.
 
-```sh
-flutter test integration_test/mobile_test.dart
-```
-
-
-# Special thanks
-
-* <a href="https://github.com/fabiyamada">Fabiyamada</a> is a graphics designer and has made the fluffychat logo and the banner. Big thanks for her great designs.
-
-* Also thanks to all translators and testers! With your help, fluffychat is now available in more than 12 languages.
-
-* The Matrix Foundation for making and maintaining the [emoji translations](https://github.com/matrix-org/matrix-spec/blob/main/data-definitions/sas-emoji.json) used for emoji verification, licensed Apache 2.0
-
-* Special thanks to MTRNord, Sorunome and Advocatux.
+</div>

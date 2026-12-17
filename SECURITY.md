@@ -1,22 +1,11 @@
 <!--
 SPDX-FileCopyrightText: 2019-Present Christian Kußowski
 SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
-
 SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
-# Security Policy
+# Security
 
-If you believe you have discovered a security vulnerability in this project, **do not open a public issue**.
+Please report suspected vulnerabilities privately via [GitHub private vulnerability reporting](https://github.com/umar3767/AURA/security/advisories/new), if enabled. Do not publish passwords, keys, private messages, access tokens, or exploitable details in public issues. If private reporting is unavailable, contact the maintainer through a private channel.
 
-To report a security issue responsibly, please go to the Security tab or visit:
-
-https://github.com/krille-chan/fluffychat/security/advisories/new
-
-The following information can help us address the issue:
-
-- Clear steps to reproduce the vulnerability
-- The software version you are using
-- The affected platforms
-
-We appreciate your report and will respond as quickly as possible. Please note that this project is maintained by volunteers and is provided without guarantees.
+Include the AURA version, affected platform and reproducible steps using synthetic data. Issues specific to upstream FluffyChat can also be reported through its [security policy](https://github.com/krille-chan/fluffychat/security/policy).

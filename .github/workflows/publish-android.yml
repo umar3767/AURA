@@ -1,0 +1,102 @@
+name: Publish verified AURA Android release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-android.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: aura-publish-3586
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v2.12.0-3586
+      EXPECTED_SHA: 8e9ca990cbc82f7e0fd72e6635a98ff5a5a87f9baf9e7c8fb1af9d66969daa14
+      BUILT_COMMIT: c9eacc6bcb906e446014b11ddda1ba6e5eb1897e
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Verify published source identity
+        run: |
+          git merge-base --is-ancestor "$BUILT_COMMIT" HEAD
+          git diff --exit-code "$BUILT_COMMIT" HEAD -- lib android assets pubspec.yaml pubspec.lock .fvmrc server scripts test integration_test
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/50071883697" --jq '.conclusion + " " + .head_sha' | grep -Fx "success $BUILT_COMMIT"
+
+      - name: Download exact signed artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50071883697
+          artifact-ids: 17126311803
+          path: ${{ runner.temp }}/aura-original
+          skip-decompress: true
+          digest-mismatch: error
+
+      - name: Verify exact APK and publish release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          mapfile -d '' files < <(find "$RUNNER_TEMP/aura-original" -type f -print0)
+          test "${#files[@]}" -eq 1
+          cp "${files[0]}" "$RUNNER_TEMP/release/AURA.apk"
+          cd "$RUNNER_TEMP/release"
+          test "$(stat -c%s AURA.apk)" = 105491029
+          printf '%s  AURA.apk\n' "$EXPECTED_SHA" > AURA.apk.sha256
+          sha256sum -c AURA.apk.sha256
+          unzip -tq AURA.apk
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" AURA.apk AURA.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "AURA 2.12.0 · 3586" --notes-file "$GITHUB_WORKSPACE/docs/RELEASE.md" --latest
+          fi
+          mkdir -p "$RUNNER_TEMP/verified-release"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern AURA.apk --dir "$RUNNER_TEMP/verified-release"
+          cmp AURA.apk "$RUNNER_TEMP/verified-release/AURA.apk"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease,assets
+
+      - name: Remove only previously merged development branches
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r branch expected; do
+            ref="refs/heads/$branch"
+            actual=$(git ls-remote --heads origin "$ref" | cut -f1)
+            if [ -z "$actual" ]; then continue; fi
+            if [ "$actual" != "$expected" ]; then
+              echo "::warning::Branch $branch changed; not deleting"
+              continue
+            fi
+            git merge-base --is-ancestor "$expected" HEAD
+            git push --force-with-lease="$ref:$expected" origin ":$ref"
+          done <<'BRANCHES'
+          aura-onboarding 18c0b0d7cb5fb929fd56c0def4a8857c599f9766
+          aura-onboarding-hardening fb5b389a73b111414fb43f8d1f044dccdaa8ba20
+          aura-spatial d8e829a834dbe90a6033abaadb728f4be22310ce
+          BRANCHES
+
+      - name: Remove superseded APK artifacts after verified publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          for id in 17119720976 17100300653 17094175448 17039055482 16979939020 16967577479 16961188630 16881197391 16842124289; do
+            if info=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" 2>/dev/null); then
+              name=$(jq -r .name <<< "$info")
+              case "$name" in
+                AURA.apk|AURA-Android) gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" ;;
+                *) echo "::warning::Unexpected artifact $id ($name); preserved" ;;
+              esac
+            fi
+          done
