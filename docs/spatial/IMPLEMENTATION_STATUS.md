@@ -18,3 +18,7 @@ Base e47bfacd, draft fce4213, audited aura-spatial 881186dab (only skills/docs s
 ## Final local gate
 - Added a long-draft, enlarged text, keyboard and back regression after the fake API rejected typing notifications. Treat those transient failures as nonfatal without recording the message. Fixed two baseline lint findings (import order and braces), retained registration assertions.
 - Flutter analyze of entire checkout clean, all 26 edited Dart files formatted. Full local flutter test passed again (18 tests, including 28 screenshot comparisons and three empty upstream tests). No real messages sent. Superseded build 49964351591 stopped before release.
+
+## Release verification
+- Branch 377565581, run 49967396290 built the APK, then rejected an empty parsed signer. Reproduced with the same reference APK on SDK Build Tools 36 and 37. Version 37 starts its certificate line with “V3.0 Signer:” instead of “Signer #1”. The anchored parser ignored that line.
+- Kept apksigner verification and the #12 fingerprint. VerifiedApkSigner.java reads the unique verified X.509 certificate directly from the SDK apksig library. Upload the raw APK, download it again on the runner and compare every byte. Only packaging and verification changed after 127b42f66. No new UI or server changes.
