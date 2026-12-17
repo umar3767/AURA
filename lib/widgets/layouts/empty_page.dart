@@ -5,6 +5,7 @@
 
 import 'dart:math';
 
+import 'package:fluffychat/widgets/aura_logo.dart';
 import 'package:material_ui/material_ui.dart';
 
 class EmptyPage extends StatelessWidget {
@@ -13,7 +14,6 @@ class EmptyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = min(MediaQuery.sizeOf(context).width, EmptyPage._width) / 2;
-    final theme = Theme.of(context);
     return Scaffold(
       // Add invisible appbar to make status bar on Android tablets bright.
       appBar: AppBar(
@@ -24,13 +24,7 @@ class EmptyPage extends StatelessWidget {
       extendBodyBehindAppBar: true,
       body: Container(
         alignment: Alignment.center,
-        child: Image.asset(
-          'assets/logo/mini/logo_mono_mini.png',
-          color: theme.colorScheme.surfaceContainerHigh,
-          width: width,
-          height: width,
-          filterQuality: FilterQuality.medium,
-        ),
+        child: AuraLogo(size: width, decorative: true),
       ),
     );
   }

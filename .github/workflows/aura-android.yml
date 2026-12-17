@@ -12,6 +12,8 @@ on:
       - 'pubspec.lock'
       - '.fvmrc'
       - 'test/aura_registration_test.dart'
+      - 'test/aura_brand_test.dart'
+      - 'assets/logo/mini/**'
       - 'scripts/VerifiedApkSigner.java'
       - 'server/railway/**'
 
@@ -66,7 +68,7 @@ jobs:
           python3 -m py_compile server/railway/bootstrap.py
           dart analyze lib/pages/intro/aura_registration.dart
           dart analyze lib/pages/intro/aura_onboarding.dart
-          flutter test --no-pub test/aura_registration_test.dart
+          flutter test --no-pub test/aura_registration_test.dart test/aura_brand_test.dart
 
   android:
     needs: validate
@@ -150,10 +152,14 @@ jobs:
           package=$(apkanalyzer manifest application-id "$apk") || fail "Cannot read application ID"
           code=$(apkanalyzer manifest version-code "$apk") || fail "Cannot read APK version"
           test "$package" = im.aura.messenger || fail "Unexpected APK application ID [$package]"
-          test "$code" -ge 3583 || fail "Unexpected version code [$code]"
+          test "$code" -ge 3584 || fail "Unexpected version code [$code]"
           unzip -Z1 "$apk" > "$RUNNER_TEMP/entries.txt"
           grep -Fxq 'lib/arm64-v8a/libapp.so' "$RUNNER_TEMP/entries.txt" || fail "Missing ARM64 Dart application"
           grep -Fxq 'lib/arm64-v8a/libflutter.so' "$RUNNER_TEMP/entries.txt" || fail "Missing ARM64 Flutter engine"
+          for asset in assets/logo/mini/*.png; do
+            unzip -p "$apk" "assets/flutter_assets/$asset" | cmp - "$asset" || fail "APK branding mismatch: $asset"
+          done
+          echo "::notice title=Verified AURA artwork::Bundled Flutter marks match source PNGs"
           sha256sum output/AURA.apk | tee output/AURA.apk.sha256
           sha256sum -c output/AURA.apk.sha256
           echo "::notice title=Verified ARM64 APK::im.aura.messenger versionCode=$code certificate=$cert sha256=$(cut -d' ' -f1 output/AURA.apk.sha256)"

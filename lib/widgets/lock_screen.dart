@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/widgets/app_lock.dart';
+import 'package:fluffychat/widgets/aura_logo.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,13 +106,7 @@ class _LockScreenState extends State<LockScreen> {
               shrinkWrap: true,
               padding: const EdgeInsets.all(16.0),
               children: [
-                Center(
-                  child: Image.asset(
-                    'assets/logo/mini/logo_mono_mini.png',
-                    width: 128,
-                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  ),
-                ),
+                const Center(child: AuraLogo(size: 128)),
                 const SizedBox(height: 16),
                 Center(
                   child: TextField(

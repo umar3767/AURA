@@ -140,6 +140,9 @@
         <!-- From flutter_local_notifications package for notification actions -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
 
+        <!-- flutter_foreground_task looks up this persisted metadata key. -->
+        <meta-data android:name="ic_launcher" android:resource="@drawable/notifications_icon" />
+
         <!-- To make notifications available in Android Auto -->
         <meta-data
             android:name="com.google.android.gms.car.application"

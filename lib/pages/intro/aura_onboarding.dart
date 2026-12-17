@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/pages/intro/aura_registration.dart';
+import 'package:fluffychat/widgets/aura_logo.dart';
 import 'package:fluffychat/widgets/layouts/login_scaffold.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
@@ -181,13 +182,7 @@ class _AuraOnboardingState extends State<AuraOnboarding> {
                   child: ListView(
                     padding: const EdgeInsets.all(24),
                     children: [
-                      Center(
-                        child: Image.asset(
-                          './assets/logo/mini/logo_mini.png',
-                          width: 96,
-                          height: 96,
-                        ),
-                      ),
+                      const Center(child: AuraLogo(size: 96, decorative: true)),
                       const SizedBox(height: 24),
                       Text(
                         _register

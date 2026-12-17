@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/widgets/aura_logo.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -110,13 +111,10 @@ abstract class PlatformInfos {
           },
         ),
       ],
-      applicationIcon: ClipRRect(
-        borderRadius: BorderRadius.circular(64),
-        child: Image.asset(
-          './assets/logo/mini/logo_mini.png',
-          width: 64,
-          height: 64,
-        ),
+      applicationIcon: const AuraLogo(
+        size: 64,
+        style: AuraLogoStyle.tile,
+        decorative: true,
       ),
       applicationName: AppSettings.applicationName.value,
     );

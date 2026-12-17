@@ -53,7 +53,10 @@ enum AppSettings<T> {
   displayChatDetailsColumn('chat.fluffy.display_chat_details_column', false),
   // AppConfig-mirrored settings
   applicationName<String>('chat.fluffy.application_name', 'AURA'),
-  defaultHomeserver<String>('chat.fluffy.default_homeserver', 'aura-matrix-production.up.railway.app'),
+  defaultHomeserver<String>(
+    'chat.fluffy.default_homeserver',
+    'aura-matrix-production.up.railway.app',
+  ),
   // colorSchemeSeed stored as ARGB int
   colorSchemeSeedInt<int>('chat.fluffy.color_scheme_seed', 0xFF5625BA),
   emojiSuggestionLocale<String>('emoji_suggestion_locale', ''),
@@ -62,10 +65,13 @@ enum AppSettings<T> {
   enableMatrixNativeOIDC<bool>('chat.fluffy.enable_matrix_native_oidc', false),
   presetHomeserver<String>('chat.fluffy.preset_homeserver', ''),
   welcomeText<String>('chat.fluffy.welcome_text', ''),
-  website<String>('chat.fluffy.website_url', 'https://github.com/umar3767/AURA'),
+  website<String>(
+    'chat.fluffy.website_url',
+    'https://github.com/umar3767/AURA',
+  ),
   logoUrl<String>(
     'chat.fluffy.logo_url',
-    'https://fluffychat.im/assets/favicon.png',
+    'https://raw.githubusercontent.com/umar3767/AURA/aura-spatial/web/icons/Icon-192.png',
   ),
   privacyPolicy<String>(
     'chat.fluffy.privacy_policy_url',

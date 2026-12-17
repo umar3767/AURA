@@ -9,6 +9,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/chat_list/client_chooser_button.dart';
 import 'package:fluffychat/utils/sync_status_localization.dart';
+import 'package:fluffychat/widgets/aura_logo.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -40,9 +41,14 @@ class ChatListHeader extends StatelessWidget {
         if (!searching) ...[
           Row(
             children: [
-              TextButton(
+              TextButton.icon(
                 onPressed: () => context.go('/rooms/settings'),
-                child: const Text('AURA'),
+                icon: const AuraLogo(
+                  size: 24,
+                  style: AuraLogoStyle.monochrome,
+                  decorative: true,
+                ),
+                label: const Text('AURA'),
               ),
               const Spacer(),
               ClientChooserButton(controller),

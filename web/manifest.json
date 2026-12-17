@@ -1,11 +1,11 @@
 {
-    "name": "FluffyChat",
-    "short_name": "FluffyChat",
+    "name": "AURA",
+    "short_name": "AURA",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFFFFF",
-    "theme_color": "#41a2bc",
-    "description": "The cutest messenger in the Matrix network",
+    "background_color": "#D1DBE9",
+    "theme_color": "#111A2D",
+    "description": "AURA Matrix messenger",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
