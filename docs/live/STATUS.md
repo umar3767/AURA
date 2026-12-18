@@ -1,3 +1,6 @@
+# 3588 · activation repair
+- Local explicit consent is saved independently of trust/connectivity, but transmission remains gated by authenticated verified devices, encrypted direct room, foreground, mutual consent and DTLS. Existing pinned grants remain pinned. New grants disclosed as contact-level; bounded discovery to at most four verified devices (metadata only), first authenticated response binds the sole data session. Room summaries missing counts require complete participant data. Profile shows exact blocker and one-time standard interactive verification action. New test asserts unverified preference is saved while no packets/draft are sent. CI extended to Live regression tests; Android physical/cross-network validation not yet done. No TURN/server change.
+
 # Resume checkpoint
 ## 3587 · текущий результат
 

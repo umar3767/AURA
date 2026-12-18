@@ -261,7 +261,12 @@ Future<void> exercisePair(PeerFactory factory) async {
   expect(await a.service.setPermission(a.room, shareText, true), isFalse);
   a.room.summary.mJoinedMemberCount = 2;
   await a.device.setVerified(false, false);
-  expect(await a.service.setPermission(a.room, shareText, true), isFalse);
+  expect(await a.service.setPermission(a.room, shareText, true), isTrue);
+  expect(a.service.consent(a.room), shareText);
+  expect(a.service.blocker(a.room), LiveBlock.verify);
+  expect(a.service.activeModes(a.room), 0);
+  expect(b.received, isEmpty);
+  await a.service.setPermission(a.room, shareText, false);
   await a.device.setVerified(true, false);
   a.service.leave();
   expect(await a.service.setPermission(a.room, shareRecording, true), isTrue);

@@ -13,6 +13,8 @@ import 'live_peer.dart';
 
 enum LiveState { off, waiting, connecting, active, unavailable }
 
+enum LiveBlock { room, encryption, typing, members, keys, verify, deviceLimit, previousDevice }
+
 typedef PeerFactory =
     LivePeer Function(
       void Function(),
@@ -71,69 +73,106 @@ class LiveService extends ChangeNotifier {
     return value == null || value.isEmpty ? 0 : int.tryParse(value[0]) ?? 0;
   }
 
-  bool _base(Room r) {
+  bool _scope(Room r) {
     final peer = r.directChatMatrixID;
     return !_disposed &&
         identical(r.client, client) &&
         client.isLogged() &&
-        client.encryptionEnabled &&
         client.deviceID != null &&
         client.identityKey.isNotEmpty &&
         peer != null &&
         peer != client.userID &&
         !client.ignoredUsers.contains(peer) &&
         r.membership == Membership.join &&
-        r.encrypted &&
-        !r.partial &&
         r.joinRules != JoinRules.public &&
-        r.summary.mJoinedMemberCount == 2 &&
-        r.summary.mInvitedMemberCount == 0 &&
-        AppSettings.sendTypingNotifications.value;
+        (r.summary.mJoinedMemberCount ?? 2) == 2 &&
+        (r.summary.mInvitedMemberCount ?? 0) == 0;
   }
 
-  DeviceKeys? _trusted(Room room) {
-    if (!_base(room)) return null;
+  bool _membersReady(Room r) {
+    if (r.partial) return false;
+    if ((r.summary.mJoinedMemberCount == null ||
+            r.summary.mInvitedMemberCount == null) &&
+        !r.participantListComplete) {
+      return false;
+    }
+    final members = r.getParticipants();
+    return members.length == 2 &&
+        members.every((u) => u.membership == Membership.join) &&
+        members.any((u) => u.id == client.userID) &&
+        members.any((u) => u.id == r.directChatMatrixID);
+  }
+
+  List<DeviceKeys> _trustedDevices(Room room) {
+    if (!_scope(room) ||
+        !client.encryptionEnabled ||
+        !room.encrypted ||
+        !AppSettings.sendTypingNotifications.value ||
+        !_membersReady(room)) {
+      return [];
+    }
     final peer = room.directChatMatrixID!;
-    final members = room.getParticipants();
-    if (members.length != 2 ||
-        !members.every((u) => u.membership == Membership.join) ||
-        !members.any((u) => u.id == client.userID) ||
-        !members.any((u) => u.id == peer)) {
-      return null;
-    }
     final list = client.userDeviceKeys[peer];
-    if (list == null || list.outdated) return null;
-    DeviceKeys? match;
-    for (final d in list.deviceKeys.values) {
-      if (!d.verified || !d.isValid || d.userId != peer) continue;
-      if (match != null) return null;
-      match = d;
-    }
-    return match;
+    if (list == null || list.outdated) return [];
+    return list.deviceKeys.values
+        .where((d) => d.verified && d.isValid && d.userId == peer)
+        .toList();
   }
 
-  DeviceKeys? _allowed(Room room) {
-    final d = _trusted(room);
-    if (d == null) return null;
+  // Older grants were pinned to one device. Do not expand their scope.
+  // A new explicit contact-level grant permits only verified devices.
+  List<DeviceKeys> _allowedDevices(Room room) {
+    final value = store.getString(_key(room));
     final modes = consent(room);
-    return modes > 0 &&
-            modes <= 3 &&
-            store.getString(_key(room)) == '$modes${_device(d)}'
-        ? d
-        : null;
+    if (value == null || modes < 1 || modes > 3) return [];
+    final devices = _trustedDevices(room);
+    if (value.length > 1) {
+      return devices.where((d) => value.substring(1) == _device(d)).toList();
+    }
+    return devices.length <= 4 ? devices : [];
+  }
+
+  LiveBlock? blocker(Room r) {
+    if (!_scope(r)) return LiveBlock.room;
+    if (!client.encryptionEnabled || !r.encrypted) return LiveBlock.encryption;
+    if (!AppSettings.sendTypingNotifications.value) return LiveBlock.typing;
+    if (!_membersReady(r)) return LiveBlock.members;
+    final keys = client.userDeviceKeys[r.directChatMatrixID];
+    if (keys == null || keys.outdated) return LiveBlock.keys;
+    final devices = _trustedDevices(r);
+    if (devices.isEmpty) return LiveBlock.verify;
+    final value = store.getString(_key(r));
+    if (value != null && value.length > 1) {
+      if (!devices.any((d) => _device(d) == value.substring(1))) {
+        return LiveBlock.previousDevice;
+      }
+    } else if (devices.length > 4) {
+      return LiveBlock.deviceLimit;
+    }
+    return null;
   }
 
   Future<void> _refresh(Room r) async {
-    if (!r.isDirectChat || !r.encrypted || r.membership != Membership.join) {
-      return;
-    }
+    if (!_scope(r) || !r.encrypted) return;
     if (r.partial) await r.postLoad();
-    if (!_base(r)) return;
-    if (!r.participantListComplete) await r.requestParticipants();
+    if (!r.participantListComplete || !_membersReady(r)) {
+      await r.requestParticipants();
+    }
     final peer = r.directChatMatrixID;
     if (peer != null && client.userDeviceKeys[peer]?.outdated != false) {
       await client.updateUserDeviceKeys(additionalUsers: {peer});
     }
+  }
+
+  Future<void> refreshPermission(Room room) async {
+    try {
+      await _refresh(room);
+    } catch (_) {
+      // A saved preference remains pending. No transmission without trust.
+    }
+    if (_disposed) return;
+    if (identical(_room, room) && _owner != null) wake(_owner!);
+    notifyListeners();
   }
 
   final _saving = <String>{};
@@ -143,19 +182,15 @@ class LiveService extends ChangeNotifier {
     if (_disposed || !_saving.add(key)) return false;
     try {
       final current = consent(room);
-      if (!enable && identical(_room, room)) _cancel();
-      if (enable) {
-        await _refresh(room);
-        if (_disposed || key != _key(room)) return false;
-      }
-      final d = _trusted(room);
-      if (enable && d == null) return false;
-      // Never transfer a previous grant to another device.
-      final flags = enable
-          ? ((_allowed(room) == null ? 0 : current) | bit)
-          : (current & ~bit);
-      final pin = enable ? _device(d!) : store.getString(key)?.substring(1);
-      final ok = flags == 0 || pin == null
+      if (enable && !_scope(room)) return false;
+      if (identical(_room, room)) _cancel();
+      final flags = enable ? (current | bit) : (current & ~bit);
+      // Save the explicit choice immediately, independently of connectivity.
+      // Preserve the legacy device restriction until the user switches off
+      // both modes and grants the new, disclosed contact-level permission.
+      final old = store.getString(key);
+      final pin = old != null && old.length > 1 ? old.substring(1) : '';
+      final ok = flags == 0
           ? await store.remove(key)
           : await store.setString(key, '$flags$pin');
       if (_disposed) return false;
@@ -166,6 +201,7 @@ class LiveService extends ChangeNotifier {
       if (_failedRoom == room.id) _failedRoom = null;
       if (identical(room, _room)) _bind();
       notifyListeners();
+      if (enable && ok) unawaited(refreshPermission(room));
       return ok;
     } catch (_) {
       return false;
@@ -218,6 +254,10 @@ class LiveService extends ChangeNotifier {
         return;
       }
       if (_session != null && !_valid(_session!)) _stop(LiveState.unavailable);
+      if (_session == null && _state == LiveState.unavailable &&
+          _allowedDevices(r).isNotEmpty) {
+        wake(_owner!);
+      }
     });
     _status = client.onSyncStatus.stream.listen((s) {
       if (generation != _generation) return;
@@ -247,18 +287,21 @@ class LiveService extends ChangeNotifier {
   bool _valid(_Exchange s) =>
       identical(_session, s) &&
       _current &&
-      identical(_allowed(s.room), s.device) &&
+      _allowedDevices(s.room).any((d) => _device(d) == _device(s.device)) &&
       consent(s.room) == s.localModes;
 
-  void wake(Object owner) {
+  void wake(Object owner, {DeviceKeys? preferred}) {
     if (!owns(owner) || _events == null || !_current || _session != null) {
       return;
     }
     final r = _room!;
-    final device = _allowed(r);
+    final devices = _allowedDevices(r);
+    final device = devices.isEmpty ? null : preferred ?? devices.first;
     final time = _clock.elapsedMilliseconds;
     _attempts.removeWhere((t) => time - t >= 30000);
-    if (device == null || _attempts.length >= 6) {
+    if (device == null ||
+        !devices.any((d) => _device(d) == _device(device)) ||
+        _attempts.length >= 6) {
       if (_state != LiveState.unavailable) _set(LiveState.unavailable);
       return;
     }
@@ -281,19 +324,25 @@ class LiveService extends ChangeNotifier {
       }
     });
     _set(LiveState.waiting);
-    unawaited(_send(s, 'hello'));
+    // Discovery carries only bounded encrypted metadata. The first valid
+    // responding device is bound to the session before any draft transfer.
+    for (final target in devices) {
+      unawaited(_send(s, 'hello', null, target));
+    }
   }
 
-  Future<void> _send(_Exchange s, String kind, [String? sdp]) async {
+  Future<void> _send(_Exchange s, String kind, [String? sdp, DeviceKeys? discovery]) async {
     if (!_valid(s)) return;
+    final target = discovery ?? s.device;
+    if (!_allowedDevices(s.room).any((d) => _device(d) == _device(target))) return;
     // Closed set of metadata fields. No generic content or composer input.
     final signal = <String, dynamic>{
       'v': 1,
       'k': kind,
       'room': s.room.id,
       'from': client.deviceID,
-      'to': s.device.deviceId,
-      'user': s.device.userId,
+      'to': target.deviceId,
+      'user': target.userId,
       'at': _now,
       'nonce': s.local,
       'm': s.localModes,
@@ -302,13 +351,13 @@ class LiveService extends ChangeNotifier {
     };
     try {
       await client.sendToDeviceEncrypted(
-        [s.device],
+        [target],
         event,
         signal,
         onlyVerified: true,
       );
     } catch (_) {
-      _fail(s);
+      if (discovery == null) _fail(s);
     }
   }
 
@@ -323,9 +372,11 @@ class LiveService extends ChangeNotifier {
     _signals.removeWhere((x) => t - x >= 1000);
     if (_signals.length >= 12) return;
     _signals.add(t);
-    final d = _allowed(room);
-    if (d == null || envelope['sender_key'] != d.curve25519Key) return;
     final p = e.content;
+    final candidates = _allowedDevices(room).where((d) =>
+        envelope['sender_key'] == d.curve25519Key && p['from'] == d.deviceId);
+    if (candidates.length != 1) return;
+    final d = candidates.single;
     final k = p['k'], at = p['at'], nonce = p['nonce'], modes = p['m'];
     final hasSdp = k == 'offer' || k == 'answer';
     if (p['v'] != 1 ||
@@ -354,16 +405,18 @@ class LiveService extends ChangeNotifier {
     }
     _seen.removeWhere((_, until) => until <= t);
     if (_seen.containsKey(nonce)) return;
-    if (_session == null && k == 'hello') wake(_owner!);
+    if (_session == null && k == 'hello') wake(_owner!, preferred: d);
     final s = _session;
     if (s == null ||
         !_valid(s) ||
-        (s.remote != null && s.remote != nonce) ||
+        (s.remote != null &&
+            (s.remote != nonce || _device(s.device) != _device(d))) ||
         (k != 'hello' && p['echo'] != s.local)) {
       return;
     }
     if (s.remote == null) {
       if (k != 'hello' && !(k == 'pair' && !s.leader)) return;
+      s.device = d;
       s.remote = nonce;
       s.remoteModes = modes;
       if (s.both == 0) {
@@ -508,7 +561,7 @@ class LiveService extends ChangeNotifier {
 class _Exchange {
   _Exchange(this.room, this.device, this.local, this.localModes, this.leader);
   final Room room;
-  final DeviceKeys device;
+  DeviceKeys device;
   final String local;
   final int localModes;
   final bool leader;

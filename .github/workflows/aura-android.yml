@@ -69,7 +69,7 @@ jobs:
           python3 -m py_compile server/railway/bootstrap.py
           dart analyze lib/pages/intro/aura_registration.dart
           dart analyze lib/pages/intro/aura_onboarding.dart
-          flutter test --no-pub test/aura_registration_test.dart test/aura_brand_test.dart
+          flutter test --no-pub test/aura_registration_test.dart test/aura_brand_test.dart test/live_pair_test.dart test/live_widgets_test.dart test/live_frames_test.dart test/live_sdk_probe_test.dart
 
   android:
     needs: validate

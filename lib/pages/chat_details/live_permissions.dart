@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/key_verification/key_verification_dialog.dart';
 import 'package:fluffychat/utils/aura_live/live_frames.dart';
 import 'package:fluffychat/utils/aura_live/live_service.dart';
 import 'package:fluffychat/widgets/spatial/spatial_motion.dart';
@@ -16,11 +17,23 @@ class LivePermissions extends StatelessWidget {
     listenable: service,
     builder: (context, _) {
       final l = L10n.of(context);
+      final block = service.blocker(room);
+      final reason = switch (block) {
+        LiveBlock.room => l.liveBlockRoom,
+        LiveBlock.encryption => l.liveBlockEncryption,
+        LiveBlock.typing => l.liveBlockTyping,
+        LiveBlock.members => l.liveBlockMembers,
+        LiveBlock.keys => l.liveBlockKeys,
+        LiveBlock.verify => l.liveBlockVerify,
+        LiveBlock.deviceLimit => l.liveBlockDeviceLimit,
+        LiveBlock.previousDevice => l.liveBlockPreviousDevice,
+        null => null,
+      };
       Widget row(int bit, IconData icon, String title, String explanation) {
         final enabled = service.consent(room) & bit != 0;
         final status = !enabled
             ? l.liveOff
-            : switch (service.state(room)) {
+            : reason ?? switch (service.state(room)) {
                 LiveState.active when service.activeModes(room) & bit != 0 =>
                   l.liveActive,
                 LiveState.connecting => l.liveConnecting,
@@ -59,7 +72,7 @@ class LivePermissions extends StatelessWidget {
             if (!saved && context.mounted) {
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(SnackBar(content: Text(l.liveTrust)));
+              ).showSnackBar(SnackBar(content: Text(l.liveSaveFailed)));
             }
           },
         );
@@ -79,6 +92,31 @@ class LivePermissions extends StatelessWidget {
             l.liveShareRecording,
             l.liveRecordingExplanation,
           ),
+          if (service.consent(room) != 0 && block == LiveBlock.verify)
+            TextButton.icon(
+              icon: const Icon(Icons.verified_user_outlined),
+              label: Text(l.interactiveVerification),
+              onPressed: () async {
+                try {
+                  final request = await room.client.userDeviceKeys[room.directChatMatrixID]
+                      ?.startVerification();
+                  if (request == null || !context.mounted) return;
+                  await KeyVerificationDialog(request: request).show(context);
+                  if (context.mounted) await service.refreshPermission(room);
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l.liveBlockVerify)),
+                    );
+                  }
+                }
+              },
+            ),
+          if (service.consent(room) != 0 && reason != null)
+            TextButton(
+              onPressed: () => service.refreshPermission(room),
+              child: Text(l.liveRetry),
+            ),
         ],
       );
     },
