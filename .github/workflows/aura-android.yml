@@ -13,6 +13,7 @@ on:
       - '.fvmrc'
       - 'test/aura_registration_test.dart'
       - 'test/aura_brand_test.dart'
+      - 'test/live_*.dart'
       - 'assets/logo/mini/**'
       - 'scripts/VerifiedApkSigner.java'
       - 'server/railway/**'
