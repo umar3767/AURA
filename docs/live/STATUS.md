@@ -1,0 +1,3 @@
+# Resume checkpoint
+Prepared branch from main eeeb1f60. No runtime code or dependency changes yet. Read TASK.md and TRANSPORT.md; actual first task: inspect installed SDK/WebRTC, prototype authenticated data-only connection with synthetic payload and prove absence of draft content in Matrix persistence and HTTP. Then implement consent/UI/lifecycle/tests. Existing LivePermissions deliberately disabled. Native activity works. Old test/live_sdk_probe_test.dart reproduces blocker. No physical devices or real networking tested by this preparation. Keep main/release unchanged. 
+Update this file each checkpoint with HEAD, touched files, actual transport decisions, passing/failing commands, unresolved issues and next action; do not reread unchanged history on resume. 
