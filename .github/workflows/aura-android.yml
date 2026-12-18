@@ -3,7 +3,7 @@ name: AURA Android test APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, aura-spatial]
+    branches: [main, aura-spatial, aura-live-typing]
     paths:
       - '.github/workflows/aura-android.yml'
       - 'lib/**'
