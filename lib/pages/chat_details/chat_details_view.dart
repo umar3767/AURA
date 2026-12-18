@@ -312,7 +312,10 @@ class ChatDetailsView extends StatelessWidget {
                         const SizedBox(height: 16),
                         if (room.isDirectChat &&
                             room.membership == Membership.join)
-                          const LivePermissions(),
+                          LivePermissions(
+                            room: room,
+                            service: Matrix.of(context).liveFor(room.client),
+                          ),
                         if (room.canChangeStateEvent(EventTypes.RoomTopic) ||
                             room.topic.isNotEmpty) ...[
                           ListTile(

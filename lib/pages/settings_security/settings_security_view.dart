@@ -74,7 +74,11 @@ class SettingsSecurityView extends StatelessWidget {
                     ).sendTypingNotificationsDescription,
                     setting: AppSettings.sendTypingNotifications,
                     onChanged: (value) {
-                      if (!value) Matrix.of(context).stopTyping();
+                      if (!value) {
+                        Matrix.of(context)
+                          ..stopTyping()
+                          ..leaveLive();
+                      }
                     },
                   ),
                   SettingsSwitchListTile.adaptive(

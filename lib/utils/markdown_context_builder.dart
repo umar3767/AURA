@@ -11,11 +11,13 @@ class MarkdownContextBuilder extends StatelessWidget {
   final EditableTextState editableTextState;
   final TextEditingController controller;
   final VoidCallback? onPasteImage;
+  final VoidCallback? beforePaste;
 
   const MarkdownContextBuilder({
     required this.editableTextState,
     required this.controller,
     this.onPasteImage,
+    this.beforePaste,
     super.key,
   });
 
@@ -29,7 +31,18 @@ class MarkdownContextBuilder extends StatelessWidget {
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: editableTextState.contextMenuAnchors,
       buttonItems: [
-        ...buttonItems,
+        for (final item in buttonItems)
+          if (item.kind == ContextMenuButtonKind.paste &&
+              beforePaste != null &&
+              item.onPressed != null)
+            item.copyWith(
+              onPressed: () {
+                beforePaste!();
+                item.onPressed!();
+              },
+            )
+          else
+            item,
         if (onPasteImage != null)
           ContextMenuButtonItem(
             label: l10n.pasteImage,

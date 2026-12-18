@@ -33,6 +33,7 @@ class InputBar extends StatelessWidget {
   final TextEditingController? controller;
   final InputDecoration decoration;
   final ValueChanged<String>? onChanged;
+  final VoidCallback? beforePaste;
   final bool? autofocus;
   final bool readOnly;
   final List<Emoji> suggestionEmojis;
@@ -48,6 +49,7 @@ class InputBar extends StatelessWidget {
     this.controller,
     required this.decoration,
     this.onChanged,
+    this.beforePaste,
     this.autofocus,
     this.textInputAction,
     this.readOnly = false,
@@ -416,6 +418,7 @@ class InputBar extends StatelessWidget {
           },
           contextMenuBuilder: (c, e) => MarkdownContextBuilder(
             editableTextState: e,
+            beforePaste: beforePaste,
             controller: controller,
             onPasteImage: PlatformInfos.isIOS && onSubmitImage != null
                 ? () async {

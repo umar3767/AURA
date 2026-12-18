@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/aura_live/activity.dart';
+import 'package:fluffychat/utils/aura_live/live_service.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
@@ -62,6 +63,15 @@ class Matrix extends StatefulWidget {
 }
 
 class MatrixState extends State<Matrix> {
+  final _live = <Client, LiveService>{};
+  LiveService liveFor(Client client) =>
+      _live.putIfAbsent(client, () => LiveService(client, store));
+  void leaveLive() {
+    for (final service in _live.values) {
+      service.leave();
+    }
+  }
+
   final _activity = <Client, ActivityFeed>{};
   ActivityFeed activityFor(Client client) => _activity.putIfAbsent(
     client,
@@ -106,7 +116,10 @@ class MatrixState extends State<Matrix> {
   void setActiveClient(Client? cl) {
     final i = widget.clients.indexWhere((c) => c == cl);
     if (i != -1) {
-      if (i != _activeClient) stopTyping();
+      if (i != _activeClient) {
+        stopTyping();
+        leaveLive();
+      }
       _activeClient = i;
     } else {
       Logs().w('Tried to set an unknown client ${cl!.userID} as active');
@@ -279,6 +292,7 @@ class MatrixState extends State<Matrix> {
         .listen((_) {
           final loggedInWithMultipleClients = widget.clients.length > 1;
 
+          _live.remove(c)?.dispose();
           _activity.remove(c)?.dispose();
           _cancelSubs(c.clientName);
           widget.clients.remove(c);
@@ -432,6 +446,7 @@ class MatrixState extends State<Matrix> {
       backgroundPush?.openRoomFromNotification(newActivity: true);
     }
     final foreground = state == AppLifecycleState.resumed;
+    if (!foreground) leaveLive();
     for (final feed in _activity.values) {
       feed.foreground = foreground;
     }
@@ -450,6 +465,10 @@ class MatrixState extends State<Matrix> {
   @override
   void dispose() {
     _listener?.dispose();
+    for (final service in _live.values) {
+      service.dispose();
+    }
+    _live.clear();
     for (final feed in _activity.values) {
       feed.dispose();
     }

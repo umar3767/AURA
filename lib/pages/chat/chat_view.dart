@@ -29,6 +29,7 @@ import '../../utils/stream_extension.dart';
 import '../../widgets/spatial/spatial_surface.dart';
 import 'chat_emoji_picker.dart';
 import 'chat_input_row.dart';
+import 'live_panel.dart';
 
 enum _EventContextAction { info, report }
 
@@ -476,7 +477,35 @@ class ChatView extends StatelessWidget {
                                   child: SingleChildScrollView(
                                     primary: false,
                                     reverse: true,
-                                    child: Center(child: composer),
+                                    child: Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth:
+                                              FluffyThemes.maxTimelineWidth,
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (controller.room.isDirectChat)
+                                              LivePanel(
+                                                service: controller.live,
+                                                room: controller.room,
+                                                owner: controller,
+                                                composer:
+                                                    controller.liveComposer,
+                                                history: controller
+                                                    .showScrollDownButton,
+                                              ),
+                                            Listener(
+                                              onPointerDown: (_) => controller
+                                                  .live
+                                                  .wake(controller),
+                                              child: composer,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 body: Padding(

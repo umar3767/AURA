@@ -119,54 +119,81 @@ class PeerActivity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (room.membership != Membership.join) return const SizedBox.shrink();
-    return PresenceBuilder(
-      client: room.client,
-      userId: room.directChatMatrixID,
-      builder: (context, presence) => TypingBuilder(
-        room: room,
-        builder: (context, users) {
-          final typing = users.isNotEmpty;
-          final status = presence?.statusMsg?.trim();
-          final color = Theme.of(context).colorScheme.primary;
-          final label = typing
-              ? L10n.of(context).liveTyping
-              : [
-                  ?presenceLabel(context, presence),
-                  if (status != null && status.isNotEmpty) status,
-                ].join(' · ');
-          return Row(
-            children: [
-              if (!typing && presence?.presence == PresenceType.online) ...[
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.green,
-                  ),
-                  child: SizedBox.square(dimension: 6),
+    final service = Matrix.of(context).liveFor(room.client);
+    return ValueListenableBuilder(
+      valueListenable: service.preview,
+      builder: (context, value, child) =>
+          value.recording && service.activeModes(room) != 0
+          ? Row(
+              children: [
+                Icon(
+                  Icons.mic_none_outlined,
+                  size: 15,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 5),
-              ],
-              Flexible(
-                child: Text(
-                  typing
-                      ? label.replaceFirst(RegExp(r'(…|\.\.\.)$'), '')
-                      : label,
-                  semanticsLabel: label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.copyWith(
-                    height: 1.25,
-                    color: typing ? color : null,
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    L10n.of(context).liveRecording,
+                    style: style.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ),
-              if (typing) ...[
-                const SizedBox(width: 3),
-                const TypingAnimation(size: 3),
               ],
-            ],
-          );
-        },
+            )
+          : child!,
+      child: PresenceBuilder(
+        client: room.client,
+        userId: room.directChatMatrixID,
+        builder: (context, presence) => TypingBuilder(
+          room: room,
+          builder: (context, users) {
+            final typing = users.isNotEmpty;
+            final status = presence?.statusMsg?.trim();
+            final color = Theme.of(context).colorScheme.primary;
+            final label = typing
+                ? L10n.of(context).liveTyping
+                : [
+                    ?presenceLabel(context, presence),
+                    if (status != null && status.isNotEmpty) status,
+                  ].join(' · ');
+            return Row(
+              children: [
+                if (!typing && presence?.presence == PresenceType.online) ...[
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.green,
+                    ),
+                    child: SizedBox.square(dimension: 6),
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Flexible(
+                  child: Text(
+                    typing
+                        ? label.replaceFirst(RegExp(r'(…|\.\.\.)$'), '')
+                        : label,
+                    semanticsLabel: label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.copyWith(
+                      height: 1.25,
+                      color: typing ? color : null,
+                    ),
+                  ),
+                ),
+                if (typing) ...[
+                  const SizedBox(width: 3),
+                  const TypingAnimation(size: 3),
+                ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }

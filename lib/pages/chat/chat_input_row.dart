@@ -56,6 +56,7 @@ class ChatInputRow extends StatelessWidget {
 
     return RecordingViewModel(
       onStarted: controller.stopTyping,
+      onRecordingChanged: controller.voiceChanged,
       builder: (context, recordingViewModel) {
         if (recordingViewModel.hasRecording) {
           return RecordingInputRow(
@@ -315,6 +316,7 @@ class ChatInputRow extends StatelessWidget {
                                 PlatformInfos.isMobile
                             ? TextInputAction.send
                             : null,
+                        beforePaste: controller.liveComposer.privateInsertion,
                         onSubmitted: controller.onInputBarSubmitted,
                         onSubmitImage: controller.sendImageFromClipBoard,
                         focusNode: controller.inputFocus,

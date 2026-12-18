@@ -22,6 +22,9 @@ import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/aura_live/activity.dart';
+import 'package:fluffychat/utils/aura_live/live_composer.dart';
+import 'package:fluffychat/utils/aura_live/live_frames.dart';
+import 'package:fluffychat/utils/aura_live/live_service.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -146,6 +149,58 @@ class ChatController extends State<ChatPageWithRoom>
   String? futureSplitEventId;
 
   late final FocusNode inputFocus;
+
+  late final LiveService live;
+  late final LiveComposer liveComposer;
+  bool _routeVisible = false;
+  bool _voiceActive = false;
+  bool _liveScheduled = false;
+
+  bool get _liveVisible =>
+      mounted &&
+      _routeVisible &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+      identical(sendingClient, widget.room.client) &&
+      identical(sendingClient, Matrix.of(context).client) &&
+      room.isDirectChat &&
+      room.membership == Membership.join &&
+      activeThreadId == null &&
+      editEvent == null &&
+      replyEvent == null &&
+      !selectMode;
+
+  void _updateLive() {
+    if (_liveScheduled) return;
+    _liveScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _liveScheduled = false;
+      if (!mounted) return;
+      if (_liveVisible) {
+        live.enter(room, this, () => _liveVisible);
+      } else {
+        live.leave(this);
+      }
+    });
+  }
+
+  void _liveChanged() {
+    if (!mounted) return;
+    if (!live.owns(this) || live.activeModes(widget.room) & shareText == 0) {
+      liveComposer.disarm();
+    }
+    if (_voiceActive &&
+        live.owns(this) &&
+        live.activeModes(widget.room) & shareRecording != 0) {
+      live.recording(this, true);
+    }
+  }
+
+  void voiceChanged(bool active) {
+    _voiceActive = active;
+    if (!mounted) return;
+    if (active) live.wake(this);
+    live.recording(this, active);
+  }
 
   ActivityFeed? _typingFeed;
   Room? _typingRoom;
@@ -501,6 +556,13 @@ class ChatController extends State<ChatPageWithRoom>
     inputFocus.addListener(_inputFocusListener);
 
     _loadDraft();
+    live = Matrix.of(context).liveFor(widget.room.client);
+    liveComposer = LiveComposer(
+      sendController,
+      (value) => live.edit(this, value),
+      () => _liveVisible && inputFocus.hasFocus,
+    );
+    live.addListener(_liveChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _shareItems();
       _checkMatrixRtcCallSupport();
@@ -731,10 +793,13 @@ class ChatController extends State<ChatPageWithRoom>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      _voiceActive = false;
+      live.leave(this);
       stopTyping();
       return;
     }
     if (!mounted) return;
+    _updateLive();
     setReadMarker();
   }
 
@@ -825,6 +890,9 @@ class ChatController extends State<ChatPageWithRoom>
     _storeInputTimeoutTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     stopTyping();
+    live.removeListener(_liveChanged);
+    live.leave(this);
+    liveComposer.dispose();
     sendController.dispose();
     scrollController.dispose();
     inputFocus.removeListener(_inputFocusListener);
@@ -838,6 +906,7 @@ class ChatController extends State<ChatPageWithRoom>
   TextEditingController sendController = TextEditingController();
 
   void setSendingClient(Client c) {
+    live.leave(this);
     stopTyping();
     // then cancel the old timeline
     // fixes bug with read reciepts and quick switching
@@ -857,6 +926,7 @@ class ChatController extends State<ChatPageWithRoom>
   });
 
   Future<void> send() async {
+    liveComposer.hide();
     stopTyping();
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
@@ -983,6 +1053,7 @@ class ChatController extends State<ChatPageWithRoom>
 
   Future<void> _handleClipboardFilePasteWeb(web.Event event) async {
     if (event is! web.ClipboardEvent) return;
+    if (inputFocus.hasFocus) liveComposer.privateInsertion();
 
     final clipboardFiles = event.clipboardData?.files;
     final length = clipboardFiles?.length ?? 0;
@@ -1048,6 +1119,7 @@ class ChatController extends State<ChatPageWithRoom>
     // No image in clipboard — fall back to pasting text
     final textData = await Clipboard.getData('text/plain');
     if (textData?.text != null) {
+      liveComposer.privateInsertion();
       final selection = sendController.selection;
       final text = sendController.text;
       final newText = text.replaceRange(
@@ -1162,7 +1234,12 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void _inputFocusListener() {
-    if (!inputFocus.hasFocus) stopTyping();
+    if (!inputFocus.hasFocus) {
+      stopTyping();
+      liveComposer.hide();
+    } else {
+      live.wake(this);
+    }
     if (showEmojiPicker && inputFocus.hasFocus) {
       setState(() => showEmojiPicker = false);
     }
@@ -1734,6 +1811,10 @@ class ChatController extends State<ChatPageWithRoom>
         }
       }
     }
+    if (userInput) {
+      live.wake(this);
+      liveComposer.userEdit();
+    }
     if (text.trim().isEmpty ||
         !inputFocus.hasFocus ||
         ModalRoute.isCurrentOf(context) == false ||
@@ -1758,6 +1839,7 @@ class ChatController extends State<ChatPageWithRoom>
       (event ?? selectedEvents.single).showInfoDialog(context);
 
   void cancelReplyEventAction() => setState(() {
+    liveComposer.hide();
     stopTyping();
     if (editEvent != null) {
       sendController.text = pendingText;
@@ -1803,6 +1885,10 @@ class ChatController extends State<ChatPageWithRoom>
 
   @override
   Widget build(BuildContext context) {
+    _routeVisible =
+        ModalRoute.isCurrentOf(context) != false &&
+        TickerMode.valuesOf(context).enabled;
+    _updateLive();
     final theme = Theme.of(context);
     return Actions(
       actions: kIsWeb

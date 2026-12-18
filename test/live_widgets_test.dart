@@ -4,8 +4,10 @@ import 'dart:async';
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/l10n/l10n_en.dart';
+import 'package:fluffychat/pages/chat/live_panel.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
 import 'package:fluffychat/pages/chat_details/live_permissions.dart';
+import 'package:fluffychat/utils/aura_live/live_service.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/presence_builder.dart';
 import 'package:fluffychat/widgets/typing_animation.dart';
@@ -176,16 +178,20 @@ void main() {
   );
 
   testWidgets(
-    'Consent cannot be enabled and both explanations work across sizes',
+    'Consent is off by default and both disclosures can be cancelled across sizes',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      final service = LiveService(client, prefs);
+      addTearDown(service.dispose);
       final keys = prefs.getKeys();
       for (final w in [320, 360, 390, 412, 820]) {
         tester.view.physicalSize = Size(w.toDouble(), 740);
         await tester.pumpWidget(
           app(
-            const SingleChildScrollView(child: LivePermissions()),
+            SingleChildScrollView(
+              child: LivePermissions(room: room, service: service),
+            ),
             dark: w == 320 || w == 412,
             rtl: w == 320,
             scale: w == 320
@@ -199,7 +205,7 @@ void main() {
         expect(switches, findsNWidgets(2));
         for (final control in tester.widgetList<Switch>(switches)) {
           expect(control.value, isFalse);
-          expect(control.onChanged, isNull);
+          expect(control.onChanged, isNotNull);
         }
         await tester.tap(find.text('Show text as I type'));
         await tester.pumpAndSettle();
@@ -216,6 +222,46 @@ void main() {
       expect(prefs.getKeys(), keys);
     },
   );
+
+  testWidgets('LIVE preview bounds, semantics, edits and reduced motion', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final w in [320, 360, 390, 412, 820]) {
+      tester.view.physicalSize = Size(w.toDouble(), 640);
+      Widget preview(String text) => app(
+        SingleChildScrollView(child: LiveBubble(text: text)),
+        dark: w == 320 || w == 412,
+        rtl: w == 320,
+        scale: w == 320
+            ? 1.6
+            : w == 360
+            ? 1.3
+            : 1,
+        reduced: w == 320,
+      );
+      await tester.pumpWidget(preview(''));
+      final message = List.filled(35, '👋🏽 مرحبا draft').join(' ');
+      await tester.pumpWidget(preview(message));
+      await tester.pumpAndSettle();
+      expect(find.text('LIVE'), findsOneWidget);
+      expect(
+        tester.getSize(find.text(message)).width,
+        lessThanOrEqualTo(w * .82),
+      );
+      expect(tester.widget<Text>(find.text(message)).maxLines, 4);
+      expect(find.bySemanticsLabel(RegExp('Unsent draft')), findsOneWidget);
+      await tester.pumpWidget(preview('corrected'));
+      expect(find.text(message), findsNothing);
+      expect(find.text('corrected'), findsOneWidget);
+      await tester.pumpWidget(preview(''));
+      if (w == 320) expect(find.text('LIVE'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.text('LIVE'), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   testWidgets(
     'Dots have stable bounds and stop in reduced motion and offstage',
@@ -244,11 +290,13 @@ void main() {
       final key = GlobalKey<RecordingViewModelState>();
       var recorder = _Recorder()..permission = false;
       var starts = 0;
+      final signals = <bool>[];
       final target = RecordingViewModel(
         key: key,
         createRecorder: () => recorder,
         recordingPath: (name) async => name,
         onStarted: () => starts++,
+        onRecordingChanged: signals.add,
         builder: (_, state) => Text(state.isRecording ? 'active' : 'inactive'),
       );
       await tester.pumpWidget(app(target));
@@ -283,6 +331,7 @@ void main() {
         sends++;
       });
       expect(sends, 1);
+      expect(signals, [true, false, true, false]);
       expect(state.hasRecording, isFalse);
       expect(recorder.released, 1);
       recorder = _Recorder();

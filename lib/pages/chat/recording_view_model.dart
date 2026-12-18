@@ -25,12 +25,14 @@ class RecordingViewModel extends StatefulWidget {
   final Widget Function(BuildContext, RecordingViewModelState) builder;
 
   final VoidCallback? onStarted;
+  final ValueChanged<bool>? onRecordingChanged;
   final AudioRecorder Function() createRecorder;
   final Future<String> Function(String) recordingPath;
 
   const RecordingViewModel({
     required this.builder,
     this.onStarted,
+    this.onRecordingChanged,
     this.createRecorder = AudioRecorder.new,
     this.recordingPath = _path,
     super.key,
@@ -51,6 +53,13 @@ class RecordingViewModelState extends State<RecordingViewModel> {
   Duration duration = Duration.zero;
 
   // Permission, allocation and encoder setup are not recording activity.
+  bool _reported = false;
+  void _publishRecording(bool active) {
+    if (active == _reported) return;
+    _reported = active;
+    widget.onRecordingChanged?.call(active);
+  }
+
   bool _started = false;
   bool _starting = false;
   bool _holdsWakeLock = false;
@@ -129,6 +138,7 @@ class RecordingViewModelState extends State<RecordingViewModel> {
         duration = Duration.zero;
       });
       widget.onStarted?.call();
+      _publishRecording(true);
       _subscribe();
     } catch (e, s) {
       Logs().w('Unable to start voice message recording', e, s);
@@ -177,6 +187,7 @@ class RecordingViewModelState extends State<RecordingViewModel> {
   }
 
   void _reset() {
+    if (_started) _publishRecording(false);
     final recorder = _audioRecorder;
     if (recorder != null) {
       if (_holdsWakeLock) {
@@ -219,6 +230,7 @@ class RecordingViewModelState extends State<RecordingViewModel> {
       return;
     }
     _changing = true;
+    _publishRecording(false);
     _recorderSubscription?.cancel();
     try {
       if (paused) {
@@ -233,6 +245,7 @@ class RecordingViewModelState extends State<RecordingViewModel> {
       });
       if (!paused) {
         widget.onStarted?.call();
+        _publishRecording(true);
         _subscribe();
       }
     } on Exception {
@@ -256,6 +269,7 @@ class RecordingViewModelState extends State<RecordingViewModel> {
     final recorder = _audioRecorder;
     if (recorder == null || !_started || _changing) return;
     _changing = true;
+    _publishRecording(false);
     _recorderSubscription?.cancel();
     String? path;
     try {
